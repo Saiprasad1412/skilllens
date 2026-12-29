@@ -74,9 +74,16 @@ VERBS = {word: key for key, forms in ACTIONS.items() for word in forms.split()}
 NOUNS = {form: key for key in OBJECTS for form in (key, key + "s")}
 
 
+NEGATIVE = re.compile(
+    r"\b(no|never|not|without|lack\w*|none|unable|avoid\w*|zero|cannot|neither|nor|failed|except|only observed)\b|n['’]t\b"
+)
+
+
 def duties(text):
     pairs = set()
     for clause in re.split(r"[\n.;!?]", text.lower()):
+        if NEGATIVE.search(clause):
+            continue
         words = re.findall(r"[a-z]+", clause)
         for index, word in enumerate(words):
             if word in VERBS:

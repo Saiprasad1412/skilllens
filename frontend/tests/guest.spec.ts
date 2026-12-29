@@ -14,7 +14,9 @@ for (const [ext, width] of [
       await page.getByText("Job match").click();
       await page
         .locator("textarea")
-        .fill("Required: Python, SQL, React\nPreferred: Docker");
+        .fill(
+          "Required: Python, SQL, React\nPreferred: Docker\nDevelop Python APIs.",
+        );
     }
     const progress = page.waitForResponse(
       async (r) =>
@@ -28,6 +30,10 @@ for (const [ext, width] of [
     expect(
       (await (await page.request.get(tracked.url())).json()).stage,
     ).toBeNull();
+    if (ext === "docx")
+      await expect(page.getByRole("note")).toContainText(
+        process.env.TEST_MINILM ? "Cosine" : "Semantic duty hint",
+      );
     console.log(ext, await page.locator(".ringScore b").innerText());
     await expect(
       page.getByText("Python", { exact: true }).first(),

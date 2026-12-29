@@ -36,6 +36,7 @@ type Report = {
   mode: string;
   version: string;
   score: number;
+  dutyHint?: string;
   categories: Row[];
   skills: string[];
   matched: string[];
@@ -114,6 +115,7 @@ function Results({ r, reset }: { r: Report; reset: () => void }) {
               out of 100
             </div>
           </div>
+          {r.dutyHint && <p role="note">{r.dutyHint}</p>}
           <h3>{job ? "Estimated match" : "Resume score"}</h3>
           <p>
             Applicant self-help estimate only. No employer ATS simulation or
@@ -583,8 +585,9 @@ export default function Home() {
               <summary>Which files work best?</summary>Use English text,
               standard headings and one column. Local English OCR can read up to
               three scanned pages when installed. Grammar and spelling hints use
-              limited rules. Job duties use unscored lexical matches. Semantic
-              embeddings are off.
+              limited rules. Job duty hints are unscored. Local MiniLM compares
+              filtered work phrases when available. The PDF and saved reviews
+              retain lexical findings only.
             </details>
             <details>
               <summary>Where does my data go?</summary>Only to the local API.

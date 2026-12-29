@@ -95,6 +95,48 @@ async def progress(token: str, request: Request):
     return {"stage": active.get((session(request), token))}
 
 
+async def duty_hint(result, job, executable, env, receive):
+    from .semantic import evidence
+
+    fallback = (
+        "Semantic duty hint unavailable. Lexical review only (unscored duty hints)."
+    )
+    if os.getenv("SKILLLENS_MINILM") == "0":
+        return fallback
+    sections = result["sections"]
+    work = evidence(
+        "\n".join(
+            sections.get(k, "") for k in ("Experience", "Projects", "Achievements")
+        ),
+        8,
+    )
+    requested = evidence(job, 4)
+    if not work or not requested:
+        return fallback
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            executable,
+            "-m",
+            "backend.app.semantic",
+            env=env,
+            stdin=asyncio.subprocess.PIPE,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+        )
+        output = await process(
+            proc, json.dumps([work, requested]).encode(), None, receive, timeout=5
+        )
+        hint = json.loads(output)
+        if isinstance(hint, str) and hint.startswith("Semantic duty hint (unscored)"):
+            return hint
+    except HTTPException as exc:
+        if exc.status_code != 422:
+            raise
+    except (OSError, ValueError, MemoryError):
+        pass
+    return fallback
+
+
 @app.post("/api/v1/analyze/{kind}")
 async def analyze(
     request: Request,
@@ -166,5 +208,13 @@ async def analyze(
                 result,
                 bytes(data[:x_job_bytes]).decode(),
                 memoryview(data)[x_job_bytes:],
+            )
+        if result.get("mode") == "job":
+            result["dutyHint"] = await duty_hint(
+                result,
+                bytes(data[:x_job_bytes]).decode(),
+                executable,
+                env,
+                request.receive,
             )
         return result
