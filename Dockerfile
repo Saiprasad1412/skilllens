@@ -12,7 +12,7 @@ FROM python:3.13-slim
 WORKDIR /app
 ENV PYTHONDONTWRITEBYTECODE=1 SKILLLENS_HOSTED=1 MALLOC_ARENA_MAX=2
 COPY backend/requirements.lock .
-RUN grep -E '^(alembic|argon2-cffi|fastapi|psycopg|psycopg-binary|pymupdf|python-docx|sqlalchemy|uvicorn)==' requirements.lock > runtime.txt \
+RUN grep -E '^(alembic|argon2-cffi|certifi|fastapi|psycopg|psycopg-binary|pymupdf|python-docx|sqlalchemy|uvicorn)==' requirements.lock > runtime.txt \
     && pip install --no-cache-dir --only-binary=:all: -c requirements.lock -r runtime.txt
 COPY backend/app backend/app
 COPY backend/migrations backend/migrations

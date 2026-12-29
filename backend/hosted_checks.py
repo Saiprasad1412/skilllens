@@ -4,6 +4,7 @@ import os
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
+import certifi
 from fastapi.testclient import TestClient
 
 
@@ -14,7 +15,7 @@ def check():
     engine = accounts.engine
     _, params = engine.dialect.create_connect_args(engine.url)
     assert params["sslmode"] == "verify-full"
-    assert params["sslrootcert"] == "system"
+    assert params["sslrootcert"] == certifi.where()
     assert params["channel_binding"] == "require"
     assert engine.pool._pre_ping and engine.pool.timeout() == 5
     key = "x" * 32

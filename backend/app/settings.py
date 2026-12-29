@@ -1,6 +1,7 @@
 import os
 import re
 
+import certifi
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import ArgumentError
 
@@ -42,7 +43,7 @@ def hosted_database(value, key):
         url = url.update_query_dict(
             {
                 "sslmode": "verify-full",
-                "sslrootcert": "system",
+                "sslrootcert": certifi.where(),
                 "channel_binding": query.get("channel_binding", "require"),
             }
         )
