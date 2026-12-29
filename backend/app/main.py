@@ -6,6 +6,19 @@ from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 app = FastAPI(title="SkillLens")
+from .accounts import router, save, run_in_threadpool, SQLAlchemyError
+from fastapi.responses import JSONResponse
+from fastapi.exceptions import RequestValidationError
+app.include_router(router)
+
+@app.exception_handler(SQLAlchemyError)
+async def database_error(request, exc):
+    return JSONResponse({"detail":"Database unavailable."},503)
+
+@app.exception_handler(RequestValidationError)
+async def invalid_input(request, exc):
+    return JSONResponse({"detail":"Invalid input. Check email and password (12–128 characters)."},422)
+
 origin = "http://127.0.0.1:3200"
 app.add_middleware(CORSMiddleware,allow_origins=[origin],allow_credentials=True,
                    allow_methods=["GET","POST","DELETE"],allow_headers=["X-Job-Bytes","X-SkillLens","Content-Type"])
@@ -20,6 +33,13 @@ async def guard(request, call_next):
     if request.headers.get("origin",origin)!=origin:
         return JSONResponse({"detail":"Invalid origin"},403)
     if request.method not in ("GET","OPTIONS"):
+        if "/analyze/" not in request.url.path:
+            if request.headers.get("X-SkillLens")!="1":
+                return JSONResponse({"detail":"Missing request header"},403)
+            if request.method=="POST":
+                size=request.headers.get("content-length","")
+                if not size.isdigit() or len(size)>5 or int(size)>4096:
+                    return JSONResponse({"detail":"Invalid body size"},413)
         now = time.monotonic()
         while calls and calls[0]<now-60:
             calls.popleft()
@@ -63,5 +83,8 @@ async def analyze(request: Request, kind: Literal["pdf","docx"], x_job_bytes:int
             raise HTTPException(422,"Unable to process file.")
         if "error" in result:
             raise HTTPException(422,result["error"])
+        if request.headers.get("X-SkillLens")=="save":
+            await run_in_threadpool(save,request,result,bytes(data[:x_job_bytes]).decode())
         return result
+
 

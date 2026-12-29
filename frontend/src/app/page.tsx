@@ -1,5 +1,5 @@
 "use client"
-import {useState,useRef} from "react"
+import {useState,useRef,useEffect} from "react"
 import {ScanSearch,ArrowRight,CloudUpload,FileText,LockKeyhole,Moon,Sun,Check,Download,Target,ChartNoAxesColumn,ShieldCheck,X,LoaderCircle} from "lucide-react"
 import {motion} from "framer-motion"
 import {z} from "zod"
@@ -34,6 +34,8 @@ function Results({r,reset}:{r:Report,reset:()=>void}){
 }
 export default function Home(){
  const [dark,theme]=useState(false),[file,setFile]=useState<File>(),[job,mode]=useState(false),[jd,edit]=useState(""),[error,warn]=useState(""),[busy,status]=useState(""),[report,show]=useState<Report>(),[drag,hover]=useState(false)
+ const [signed,sign]=useState(false),[save,keep]=useState(false)
+ useEffect(()=>{fetch(api+"/me",{credentials:"include"}).then(r=>sign(r.ok)).catch(()=>sign(false))},[])
  const input=useRef<HTMLInputElement>(null)
  function choose(f?:File){
   warn("");setFile(undefined)
@@ -51,7 +53,7 @@ export default function Home(){
    if(job&&!sample&&!z.string().min(2).safeParse(description).success)throw Error("Add a job description.")
    const bytes=new TextEncoder().encode(description)
    status("Analyzing locally · extraction, scoring & PDF report")
-   const res=await fetch(api+"/analyze/"+f.name.split(".").pop()?.toLowerCase(),{method:"POST",headers:{"X-Job-Bytes":String(bytes.length)},body:new Blob([bytes,f])})
+   const res=await fetch(api+"/analyze/"+f.name.split(".").pop()?.toLowerCase(),{method:"POST",credentials:"include",headers:{"X-SkillLens":save&&!sample?"save":"guest","X-Job-Bytes":String(bytes.length)},body:new Blob([bytes,f])})
    const data=await res.json()
    if(!res.ok)throw Error(typeof data.detail==="string"?data.detail:"Check the file and job description.")
    show(data);window.scrollTo(0,0)
@@ -61,8 +63,8 @@ export default function Home(){
  return <div className={dark?"dark shell":"shell"}>
  <header><nav><button className="brand" onClick={()=>{show(undefined);window.scrollTo(0,0)}}><ScanSearch/>SkillLens</button>
  {!report&&<><a className="hidden sm:block" href="#how">How it works</a><a className="hidden sm:block" href="#faq">FAQ</a></>}
- <button aria-label="Toggle theme" onClick={()=>theme(!dark)}>{dark?<Sun/>:<Moon/>}</button>
- <button className="outlineBtn" onClick={()=>{show(undefined);choose();window.scrollTo(0,0)}}>New review</button></nav></header>
+ <a href="/account">Account</a><button aria-label="Toggle theme" onClick={()=>theme(!dark)}>{dark?<Sun/>:<Moon/>}</button>
+ <button className="outlineBtn hidden sm:flex" onClick={()=>{show(undefined);choose();window.scrollTo(0,0)}}>New review</button></nav></header>
  {report?<Results r={report} reset={()=>show(undefined)}/>:<main>
  <div className="hero">
  <div><div className="eyebrow"><ShieldCheck size={16}/> PRIVATE RESUME CHECKER</div>
@@ -78,6 +80,7 @@ export default function Home(){
  <span>{file?Math.ceil(file.size/1024)+" KB · Replace file":"or click to browse"}</span><small>PDF or DOCX · Up to 10 MB</small></button>
  {file&&<button className="mt-2" onClick={()=>choose()}><X size={16}/> Remove</button>}
  {job&&<label className="block mt-4">Job description<textarea maxLength={6000} value={jd} onChange={e=>edit(e.target.value)} placeholder="Paste responsibilities and required skills…"/></label>}
+ {signed&&<label className="flex items-center text-sm gap-2 mt-4"><input type="checkbox" style={{width:"auto"}} checked={save} onChange={e=>keep(e.target.checked)}/>Save review and job text to my account</label>}
  {error&&<p role="alert">{error}</p>}
  <button className="primary w-full mt-5" disabled={!!busy} onClick={()=>run()}>{busy?<><LoaderCircle className="animate-spin"/>{busy}</>:<>Analyze resume <ArrowRight size={19}/></>}</button>
  <small className="flex justify-center items-center gap-2 mt-4"><LockKeyhole size={14}/>Processed locally · No guest files saved</small></section>
@@ -87,3 +90,4 @@ export default function Home(){
  </main>}
  <footer>SkillLens · Personal resume feedback only</footer></div>
 }
+
