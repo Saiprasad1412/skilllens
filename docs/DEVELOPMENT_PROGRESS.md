@@ -12,3 +12,5 @@ PostgreSQL accounts, saved reviews, comparison and deletion verified except comp
 29 Dec 2026. Revision 004 applied on the existing cluster. Explicit synthetic password recovery verified via PostgreSQL and Chromium.
 
 Worker cancellation and cleanup verified with direct Windows interpreter launch. Capacity remains two per API process.
+
+Offline MiniLM feasibility probe passed for fixed phrases. Before integration validate WordPiece tokenization, input selection, competing OCR resource use, deterministic regression fixtures and scoring methodology. No dependency change.
