@@ -1,11 +1,13 @@
 import hashlib
+import hmac
 import json
 import secrets
 from pathlib import Path
+from urllib.parse import unquote
 
 from argon2 import PasswordHasher
 from argon2.exceptions import VerifyMismatchError
-from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi import APIRouter, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import create_engine, text
 
@@ -47,7 +49,7 @@ def db():
 
 def current(c, request):
     user = c.execute(
-        text("""select u.id,email from users u join sessions s on u.id=s.owner_id
+        text("""select u.id,email,display_name from users u join sessions s on u.id=s.owner_id
         where digest=:digest and expires>now()"""),
         {"digest": session(request)},
     ).first()
@@ -150,7 +152,8 @@ def logout(request: Request, response: Response):
 @router.get("/me")
 def me(request: Request):
     with db() as c:
-        return {"email": current(c, request).email}
+        user = current(c, request)
+        return {"email": user.email, "display_name": user.display_name}
 
 
 @router.delete("/me")
@@ -161,35 +164,161 @@ def remove(request: Request, response: Response):
     return {"deleted": True}
 
 
-def save(request, result, job):
+class Profile(BaseModel):
+    display_name: str = Field(max_length=60)
+
+
+class Rename(BaseModel):
+    label: str = Field(max_length=100)
+
+
+def clean(value, maximum, optional=False):
+    value = value.strip()
+    if (not optional and not value) or not value.isprintable() or len(value) > maximum:
+        raise HTTPException(422, "Check the name and length.")
+    return value
+
+
+@router.post("/me")
+def profile(data: Profile, request: Request):
+    with db() as c:
+        name = clean(data.display_name, 60, optional=True)
+        c.execute(
+            text("update users set display_name=:name where id=:u"),
+            {"u": current(c, request).id, "name": name},
+        )
+        return {"display_name": name}
+
+
+@router.post("/history/{item}")
+def rename(item: int, data: Rename, request: Request):
+    with db() as c:
+        label = clean(data.label, 100)
+        if not c.execute(
+            text("update analyses set label=:label where owner_id=:u and id=:i"),
+            {"u": current(c, request).id, "i": item, "label": label},
+        ).rowcount:
+            raise HTTPException(404, "Review not found.")
+        return {"label": label}
+
+
+@router.get("/resumes")
+def resumes(request: Request):
+    with db() as c:
+        return (
+            c.execute(
+                text("""
+            select r.id,r.name,max(v.number) as latest from resumes r
+            join resume_versions v on v.resume_id=r.id
+            where r.owner_id=:u group by r.id order by r.name
+        """),
+                {"u": current(c, request).id},
+            )
+            .mappings()
+            .all()
+        )
+
+
+@router.delete("/resumes/{item}")
+def forget(item: int, request: Request):
+    with db() as c:
+        if not c.execute(
+            text("delete from resumes where owner_id=:u and id=:i"),
+            {"u": current(c, request).id, "i": item},
+        ).rowcount:
+            raise HTTPException(404, "Resume not found.")
+    return {"deleted": True}
+
+
+@router.delete("/history")
+def clear_history(request: Request):
+    with db() as c:
+        params = {"u": current(c, request).id}
+        c.execute(text("delete from analyses where owner_id=:u"), params)
+        c.execute(text("delete from resumes where owner_id=:u"), params)
+    return {"deleted": True}
+
+
+def track(c, owner, name, document):
+    # The upsert locks this series until commit, serializing version allocation.
+    series = c.execute(
+        text("""
+        insert into resumes(owner_id,name) values(:u,:name)
+        on conflict(owner_id,name) do update set name=excluded.name returning id
+    """),
+        {"u": owner, "name": clean(unquote(name), 60)},
+    ).scalar_one()
+    mac = hmac.new(key.read_bytes(), f"resume:{owner}:{series}:".encode(), "sha256")
+    mac.update(document)
+    return c.execute(
+        text("""
+        insert into resume_versions(owner_id,resume_id,number,fingerprint)
+        select :u,:r,coalesce(max(number),0)+1,:fp from resume_versions where resume_id=:r
+        on conflict(resume_id,fingerprint) do update set fingerprint=excluded.fingerprint
+        returning id
+    """),
+        {"u": owner, "r": series, "fp": mac.digest()},
+    ).scalar_one()
+
+
+def save(request, result, job, document):
     with db() as c:
         owner = current(c, request).id
+        name = request.headers.get("X-Resume-Name")
+        version = track(c, owner, name, document) if name is not None else None
         payload = {
             k: v
             for k, v in result.items()
-            if k not in ("sections", "text", "pdf", "details")
+            if k
+            in (
+                "score",
+                "version",
+                "mode",
+                "categories",
+                "skills",
+                "matched",
+                "required",
+                "preferred",
+                "excluded",
+            )
         }
         c.execute(
-            text("""insert into analyses(owner_id,label,job,findings)
-            values(:u,:label,:job,cast(:payload as jsonb))"""),
+            text("""insert into analyses(owner_id,label,job,findings,version_id)
+            values(:u,:label,:job,cast(:payload as jsonb),:version)"""),
             {
                 "u": owner,
                 "label": result["mode"].title() + " review",
                 "job": job,
                 "payload": json.dumps(payload),
+                "version": version,
             },
         )
 
 
 @router.get("/history")
-def history(request: Request, before: int = 2**63 - 1):
+def history(
+    request: Request,
+    before: int = Query(2**63 - 1, gt=0, le=2**63 - 1),
+    q: str = Query("", max_length=100),
+    limit: int = Query(30, ge=1, le=30),
+):
     with db() as c:
         return [
             dict(r)
             for r in c.execute(
-                text("""select id,label,job,findings,created_at from analyses
-            where owner_id=:u and id<:before order by id desc limit 30"""),
-                {"u": current(c, request).id, "before": before},
+                text("""select a.id,label,job,findings,a.created_at,
+                    r.name as resume_name,v.number as resume_version,v.id as version_id
+                from analyses a left join resume_versions v on v.id=a.version_id
+                left join resumes r on r.id=v.resume_id
+                where a.owner_id=:u and a.id<:before and
+                strpos(lower(concat_ws(chr(10),label,job,r.name)),lower(:q))>0
+                order by a.id desc limit :limit"""),
+                {
+                    "u": current(c, request).id,
+                    "before": before,
+                    "q": clean(q, 100, optional=True),
+                    "limit": limit,
+                },
             ).mappings()
         ]
 

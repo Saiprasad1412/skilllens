@@ -210,7 +210,10 @@ export default function Home() {
     [drag, hover] = useState(false);
   const [synthetic, markSample] = useState(false);
   const [signed, sign] = useState(false),
-    [save, keep] = useState(false);
+    [save, keep] = useState(false),
+    [tracking, track] = useState(false),
+    [resume, nameResume] = useState(""),
+    [names, setNames] = useState<string[]>([]);
   useEffect(() => {
     const query = new URLSearchParams(location.search);
     const review = query.get("review");
@@ -224,6 +227,15 @@ export default function Home() {
     fetch(api + "/me", options)
       .then(async (r) => {
         sign(r.ok);
+        if (r.ok)
+          void fetch(api + "/resumes", options)
+            .then(async (response) => {
+              if (response.ok)
+                setNames(
+                  (await response.json()).map((r: { name: string }) => r.name),
+                );
+            })
+            .catch(() => {});
         if (!review && !jobId) return;
         if (
           !/^\d+$/.test(review || jobId || "") ||
@@ -294,6 +306,9 @@ export default function Home() {
           method: "POST",
           credentials: "include",
           headers: {
+            ...(save && tracking && !sample
+              ? { "X-Resume-Name": encodeURIComponent(resume.trim()) }
+              : {}),
             "X-SkillLens": save && !sample ? "save" : "guest",
             "X-Progress-ID": token,
             "X-Job-Bytes": String(bytes.length),
@@ -474,15 +489,55 @@ export default function Home() {
                     type="checkbox"
                     style={{ width: "auto" }}
                     checked={save}
-                    onChange={(e) => keep(e.target.checked)}
+                    onChange={(e) => {
+                      keep(e.target.checked);
+                      track(false);
+                    }}
                   />
                   Save review and job text to my account
                 </label>
               )}
+              {signed && save && (
+                <div className="mt-3">
+                  <label className="flex items-center gap-2 text-sm">
+                    <input
+                      type="checkbox"
+                      style={{ width: "auto" }}
+                      checked={tracking}
+                      onChange={(e) => track(e.target.checked)}
+                    />
+                    Track resume versions
+                  </label>
+                  {tracking && (
+                    <>
+                      <label>
+                        Resume name
+                        <input
+                          list="resumes"
+                          maxLength={60}
+                          value={resume}
+                          onChange={(e) => nameResume(e.target.value)}
+                          placeholder="Choose or enter a name"
+                        />
+                      </label>
+                      <datalist id="resumes">
+                        {names.map((n) => (
+                          <option key={n} value={n} />
+                        ))}
+                      </datalist>
+                      <small>
+                        Use the same name to group revisions. We keep a private
+                        file fingerprint, never the file. Different bytes create
+                        a new version.
+                      </small>
+                    </>
+                  )}
+                </div>
+              )}
               {error && <p role="alert">{error}</p>}
               <button
                 className="primary w-full mt-5"
-                disabled={!!busy}
+                disabled={!!busy || (save && tracking && !resume.trim())}
                 onClick={() => run()}
               >
                 {busy ? (

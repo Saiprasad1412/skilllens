@@ -44,7 +44,13 @@ app.add_middleware(
     allow_origins=[origin],
     allow_credentials=True,
     allow_methods=["GET", "POST", "DELETE"],
-    allow_headers=["X-Progress-ID", "X-Job-Bytes", "X-SkillLens", "Content-Type"],
+    allow_headers=[
+        "X-Resume-Name",
+        "X-Progress-ID",
+        "X-Job-Bytes",
+        "X-SkillLens",
+        "Content-Type",
+    ],
 )
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "testserver"])
 slots = asyncio.Semaphore(2)
@@ -63,7 +69,11 @@ async def guard(request, call_next):
                 return JSONResponse({"detail": "Missing request header"}, 403)
             if request.method == "POST":
                 size = request.headers.get("content-length", "")
-                maximum = 40000 if re.fullmatch(r"/api/v1/jobs(?:/[0-9]+)?", request.url.path) else 4096
+                maximum = (
+                    40000
+                    if re.fullmatch(r"/api/v1/jobs(?:/[0-9]+)?", request.url.path)
+                    else 4096
+                )
                 if not size.isdigit() or len(size) > 5 or int(size) > maximum:
                     return JSONResponse({"detail": "Invalid body size"}, 413)
         now = time.monotonic()
@@ -141,6 +151,10 @@ async def analyze(
             raise HTTPException(422, result["error"])
         if request.headers.get("X-SkillLens") == "save":
             await run_in_threadpool(
-                save, request, result, bytes(data[:x_job_bytes]).decode()
+                save,
+                request,
+                result,
+                bytes(data[:x_job_bytes]).decode(),
+                memoryview(data)[x_job_bytes:],
             )
         return result

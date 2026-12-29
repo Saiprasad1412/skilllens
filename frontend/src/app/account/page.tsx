@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffectEvent, useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import Link from "next/link";
 
@@ -7,6 +7,8 @@ type Login = { email: string; password: string };
 type Item = {
   id: number;
   label: string;
+  resume_name: string | null;
+  resume_version: number | null;
   job: string;
   created_at: string;
   findings: {
@@ -43,6 +45,21 @@ export default function Account() {
     [busy, setBusy] = useState(true);
   const [history, items] = useState<Item[]>([]),
     [selected, pick] = useState<number[]>([]);
+  const [name, setName] = useState(""),
+    [query, setQuery] = useState(""),
+    [more, setMore] = useState(false);
+  const [resumes, setResumes] = useState<
+    { id: number; name: string; latest: number }[]
+  >([]);
+  async function load(q: string, previous: Item[] = []) {
+    const params = new URLSearchParams({ q, limit: "11" });
+    if (previous.length) params.set("before", String(previous.at(-1)!.id));
+    const rows: Item[] = await request("history?" + params);
+    setMore(rows.length > 10);
+    items([...previous, ...rows.slice(0, 10)]);
+    setQuery(q);
+    if (!previous.length) pick([]);
+  }
   async function act(fn: () => Promise<void>) {
     setBusy(true);
     warn("");
@@ -54,18 +71,24 @@ export default function Account() {
       setBusy(false);
     }
   }
-  async function refresh() {
-    const data = await request("me");
-    user(data.email);
-    items(await request("history"));
+  async function refresh(q: string) {
+    await populate(q, await request("me"));
   }
+  async function populate(
+    q: string,
+    data: { email: string; display_name: string },
+  ) {
+    user(data.email);
+    setName(data.display_name);
+    setResumes(await request("resumes"));
+    await load(q);
+  }
+  const initialLoad = useEffectEvent(
+    (data: { email: string; display_name: string }) => populate("", data),
+  );
   useEffect(() => {
     request("me")
-      .then((data) => {
-        user(data.email);
-        return request("history");
-      })
-      .then(items)
+      .then((data) => initialLoad(data))
       .catch((e: Error) => {
         if (e.message !== "Sign in first.") warn(e.message);
       })
@@ -87,7 +110,10 @@ export default function Account() {
           <>
             <section className="card my-5">
               <h2>My reviews</h2>
-              <p className="break-all">{email}</p>
+              <p className="break-all">
+                {name && <strong>{name} · </strong>}
+                {email}
+              </p>
               <div className="flex gap-4 flex-wrap">
                 <Link href="/" className="primary">
                   New review
@@ -105,6 +131,76 @@ export default function Account() {
                 >
                   Sign out
                 </button>
+              </div>
+            </section>
+            <details className="card my-5">
+              <summary>Profile settings</summary>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const display_name = String(
+                    new FormData(e.currentTarget).get("name"),
+                  );
+                  void act(async () =>
+                    setName(
+                      (await request("me", "POST", { display_name }))
+                        .display_name,
+                    ),
+                  );
+                }}
+              >
+                <label>
+                  Display name
+                  <input name="name" maxLength={60} defaultValue={name} />
+                </label>
+                <button className="primary mt-3">Save profile</button>
+              </form>
+            </details>
+            <details className="card my-5">
+              <summary>Privacy and data</summary>
+              <p>
+                Reviews include scores, skills, findings and job text. Version
+                tracking is optional. Forgetting a resume removes its name and
+                fingerprints from all versions and keeps your reviews.
+              </p>
+              {resumes.map((r) => (
+                <p className="break-words my-3" key={r.id}>
+                  {r.name} · v{r.latest}{" "}
+                  <button
+                    className="link"
+                    onClick={() =>
+                      confirm("Forget all versions of " + r.name + "?") &&
+                      act(async () => {
+                        await request("resumes/" + r.id, "DELETE");
+                        await refresh(query);
+                      })
+                    }
+                  >
+                    Forget versions
+                  </button>
+                </p>
+              ))}
+              <p>
+                Clear history removes all reviews, job snapshots and version
+                metadata. Your profile and saved jobs stay. Delete account also
+                removes saved jobs, profile and sessions. Downloads and backups
+                remain separate.
+              </p>
+              <div className="flex flex-wrap gap-5 mt-4">
+                <button
+                  className="Critical"
+                  onClick={() =>
+                    confirm(
+                      "Permanently clear all reviews and resume versions?",
+                    ) &&
+                    act(async () => {
+                      await request("history", "DELETE");
+                      await refresh("");
+                    })
+                  }
+                >
+                  Clear history
+                </button>
                 <button
                   className="Critical"
                   onClick={() =>
@@ -120,7 +216,7 @@ export default function Account() {
                   Delete account
                 </button>
               </div>
-            </section>
+            </details>
             <details className="card my-5">
               <summary>Change password</summary>
               <form
@@ -167,10 +263,41 @@ export default function Account() {
                 </button>
               </form>
             </details>
+            <form
+              className="flex gap-3 items-end mb-4 flex-wrap"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const q = String(new FormData(e.currentTarget).get("q")).trim();
+                void act(() => load(q));
+              }}
+            >
+              <label className="flex-1">
+                Search reviews
+                <input
+                  type="search"
+                  name="q"
+                  defaultValue={query}
+                  maxLength={100}
+                  placeholder="Title, resume or job text"
+                />
+              </label>
+              <button className="primary">Search</button>
+              {query && (
+                <button
+                  type="button"
+                  className="link"
+                  onClick={() => act(() => load(""))}
+                >
+                  Reset
+                </button>
+              )}
+            </form>
             <p>
               {history.length
                 ? "Select two reviews of the same type to compare. Use the same job for a meaningful comparison."
-                : "No reviews yet. Select Save review when analyzing to keep a copy here."}
+                : query
+                  ? "No matching reviews."
+                  : "No reviews yet. Select Save review when analyzing to keep a copy here."}
             </p>
             {pair.length === 2 && (
               <section className="card">
@@ -202,10 +329,41 @@ export default function Account() {
             )}
             {history.map((h) => (
               <section className="card my-4" key={h.id}>
-                <h3>
+                <h3 className="break-words">
                   #{h.id} · {h.label} · {h.findings.score}/100
                 </h3>
                 <p>{new Date(h.created_at).toLocaleString()}</p>
+                {h.resume_name && (
+                  <p className="break-words">
+                    {h.resume_name} · v{h.resume_version}
+                  </p>
+                )}
+                <details>
+                  <summary>Rename review</summary>
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const label = String(
+                        new FormData(e.currentTarget).get("label"),
+                      );
+                      void act(async () => {
+                        await request("history/" + h.id, "POST", { label });
+                        await load(query);
+                      });
+                    }}
+                  >
+                    <label>
+                      Review title
+                      <input
+                        required
+                        maxLength={100}
+                        name="label"
+                        defaultValue={h.label}
+                      />
+                    </label>
+                    <button className="primary my-3">Save title</button>
+                  </form>
+                </details>
                 <div className="flex gap-5">
                   <button
                     className="link"
@@ -225,7 +383,7 @@ export default function Account() {
                       act(async () => {
                         await request("history/" + h.id, "DELETE");
                         pick([]);
-                        await refresh();
+                        await refresh(query);
                       })
                     }
                   >
@@ -252,18 +410,8 @@ export default function Account() {
                 </details>
               </section>
             ))}
-            {history.length > 0 && history.length % 30 === 0 && (
-              <button
-                onClick={() =>
-                  act(async () => {
-                    const more = await request(
-                      "history?before=" + history.at(-1)?.id,
-                    );
-                    if (!more.length) warn("End of history.");
-                    items([...history, ...more]);
-                  })
-                }
-              >
+            {more && (
+              <button onClick={() => act(() => load(query, history))}>
                 Older reviews
               </button>
             )}
@@ -276,7 +424,7 @@ export default function Account() {
                 if (signup) await request("register", "POST", data);
                 await request("login", "POST", data);
                 reset();
-                await refresh();
+                await refresh("");
               }),
             )}
           >

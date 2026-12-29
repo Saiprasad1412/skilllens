@@ -22,7 +22,14 @@ npm.cmd run dev
 Open http://127.0.0.1:3200 (use this exact host). The API schema is at http://127.0.0.1:8100/openapi.json. PostgreSQL binds to 127.0.0.1:55434. Stop web and API with Ctrl+C. Stop PostgreSQL from the root with `& '.\.local\pg\node_modules\@embedded-postgres\windows-x64\native\bin\pg_ctl.exe' -D .local/db -m fast stop` after sourcing local.ps1.
 
 ## Saved jobs
-For an existing database on revision 001, start PostgreSQL, source local.ps1 and run `.\.venv\Scripts\python -m alembic upgrade head` before starting the API. Revision 002 adds jobs and their versions.
+For an existing database on revision 001 or 002, start PostgreSQL, source local.ps1 and run `.\.venv\Scripts\python -m alembic upgrade head` before starting the API. Revision 002 adds jobs and their versions. Revision 003 adds profile and resume metadata.
+
+## Review history and privacy
+In Account, search by title, resume name or job text. Older reviews adds ten more matches. Rename review changes only the title. Profile settings lets you set or clear your display name.
+
+In the analyzer, Save review stores findings and the job snapshot. To group versions, also select Track resume versions and enter or choose a name. Reuse the exact name for future uploads. Identical file bytes reuse a version across jobs. Exporting a file again may change its bytes. No original file, filename or extracted resume text is saved.
+
+Privacy and data lets you forget a named resume and its fingerprints while keeping reviews. Deleting one review leaves tracked metadata in place. Clear history removes all reviews and tracked metadata but preserves saved jobs. Delete account removes both libraries, profile and sessions. Remove downloads and backups separately.
 
 Sign in and open Account → Saved jobs. Enter a title (100 characters maximum) and description (6000 maximum). Save job creates version 1. Edit job opens the latest version. Save version keeps earlier text available through Previous version and Next version. Use job or Use saved version copies saved text into Job match. Unsaved edits stay out of that copy. Reload after a conflicting edit.
 

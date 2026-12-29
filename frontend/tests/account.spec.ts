@@ -26,7 +26,7 @@ test("create, save, review, delete", async ({ page }) => {
     created = registered.ok();
     expect(registered.status()).toBe(200);
     expect((await login)?.status()).toBe(200);
-    await page.getByText("Saved jobs").click();
+    await page.getByText("Saved jobs", { exact: true }).click();
     await page.getByLabel("Job title").fill("Engineer");
     await page.getByLabel("Job description").fill("Required: Python, SQL");
     await page.getByRole("button", { name: "Save job" }).click();
@@ -43,6 +43,8 @@ test("create, save, review, delete", async ({ page }) => {
     await page.getByText("Use saved version").click();
     await expect(page.locator("textarea")).toHaveValue("Required: Python, SQL");
     await page.getByLabel(/Save review/).check();
+    await page.getByLabel("Track resume versions").check();
+    await page.getByLabel("Resume name").fill("Engineering");
     await page
       .locator("input[type=file]")
       .setInputFiles("../data/sample-resumes/developer.pdf");
@@ -67,6 +69,22 @@ test("create, save, review, delete", async ({ page }) => {
     await page.getByRole("button", { name: "Analyze resume" }).click();
     await expect(page.locator(".ringScore")).toBeVisible({ timeout: 30000 });
     await page.getByText("Account", { exact: true }).click();
+    await expect(page.getByText("Engineering · v1").first()).toBeVisible();
+    await page.getByText("Profile settings").click();
+    await page.getByLabel("Display name").fill("Test reviewer");
+    await page.getByText("Save profile").click();
+    await expect(page.getByText(/Test reviewer/)).toBeVisible();
+    await page.getByText("Rename review").first().click();
+    await page.getByLabel("Review title").first().fill("Shortlist");
+    await page.getByText("Save title").first().click();
+    await expect(
+      page.getByRole("heading", { name: /Shortlist/ }),
+    ).toBeVisible();
+    await page.getByLabel("Search reviews").fill("shortlist");
+    await page.getByRole("button", { name: "Search" }).click();
+    await expect(page.getByText("Compare", { exact: true })).toHaveCount(1);
+    await page.getByText("Reset", { exact: true }).click();
+    await expect(page.getByText("Compare", { exact: true })).toHaveCount(2);
     await page.getByText("Compare", { exact: true }).first().click();
     await page.getByText("Compare", { exact: true }).first().click();
     await expect(page.getByText(/Comparison ·/)).toBeVisible();
@@ -77,7 +95,7 @@ test("create, save, review, delete", async ({ page }) => {
     await page.getByText("Reuse job description").first().click();
     await expect(page.locator("textarea")).toHaveValue("Required: Python, SQL");
     await page.getByText("Account", { exact: true }).click();
-    await page.getByText("Saved jobs").click();
+    await page.getByText("Saved jobs", { exact: true }).click();
     page.once("dialog", (dialog) => dialog.accept());
     await page.getByText("Delete job").click();
     await expect(page.getByText("Edit job")).toHaveCount(0);
@@ -96,7 +114,11 @@ test("create, save, review, delete", async ({ page }) => {
     await page.getByLabel("Password", { exact: true }).fill(password);
     await page.getByRole("button", { name: "Sign in" }).click();
     page.on("dialog", (dialog) => dialog.accept());
-    await page.getByText("Delete account").click();
+    await page.getByText("Privacy and data").click();
+    await page.getByText("Clear history", { exact: true }).click();
+    await expect(page.getByText(/No reviews yet/)).toBeVisible();
+    await page.getByText("Privacy and data").click();
+    await page.getByText("Delete account", { exact: true }).click();
     await expect(page.getByLabel("Email")).toBeVisible();
     created = false;
   } finally {
