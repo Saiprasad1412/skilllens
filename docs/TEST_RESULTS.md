@@ -32,3 +32,5 @@ Section 18 of REQUIREMENTS.md was checked with synthetic data on the existing da
 - 14. README startup verified on the existing installation using PostgreSQL 55434, API 8100 and production UI http://127.0.0.1:3200. UI and OpenAPI returned 200. No reset or UI change. Existing production build reused.
 
 Backend pytest 46 passed with one Starlette adapter warning. ESLint and TypeScript passed. Playwright with TEST_MINILM=1 passed 5, skipped development recovery because delivery was disabled.
+
+29 Dec 2026 UI refinement: Removed synthetic sample CTA and redundant New review header control, simplified hosted privacy disclosure with an upload-adjacent Privacy link, and added evidence/action recommendation cards in descending priority. PDF format, scoring, storage and backend unchanged. ESLint, TypeScript, hosted static export and normal production build passed. Real browser guest PDF (desktop), DOCX job match (390px mobile), corrupt-upload recovery and corrected existing account journey passed (4 journeys total; stale progress label test updated to match the existing backend). Synthetic fixtures only.

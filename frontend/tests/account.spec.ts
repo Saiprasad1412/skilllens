@@ -58,7 +58,7 @@ test("create, save, review, delete", async ({ page }) => {
     const event = await progress;
     expect(await event.json()).toEqual({
       stage: expect.stringMatching(
-        /^(Starting local document reader|Extracting document text|Identifying sections|Recognizing skills|Matching evidence and calculating scores|Creating PDF report)$/,
+        /^(Starting document reader|Extracting document text|Identifying sections|Recognizing skills|Matching evidence and calculating scores|Creating PDF report)$/,
       ),
     });
     await expect(page.locator(".ringScore")).toBeVisible({ timeout: 30000 });

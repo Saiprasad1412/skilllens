@@ -85,9 +85,18 @@ function Tags({ label, list }: { label: string; list: string[] }) {
 }
 function Results({ r, reset }: { r: Report; reset: () => void }) {
   const job = r.mode === "job";
+  const priorityOrder: Record<string, number> = {
+    Critical: 0,
+    Important: 1,
+    Optional: 2,
+  };
   const actions = r.categories
     .filter((c) => c.action)
-    .sort((a, b) => a.priority.localeCompare(b.priority));
+    .sort(
+      (a, b) =>
+        (priorityOrder[a.priority] ?? 3) - (priorityOrder[b.priority] ?? 3) ||
+        (100 - b.percent) * b.weight - (100 - a.percent) * a.weight,
+    );
   return (
     <motion.main initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
       <div className="flex justify-between flex-wrap items-center gap-4 mb-6">
@@ -152,36 +161,83 @@ function Results({ r, reset }: { r: Report; reset: () => void }) {
             ))}
           </details>
         </section>
-        <section className="card">
+        <section className="card skills-panel">
           <h2>Skills</h2>
-          {job && (
-            <>
-              <Tags label="Matched" list={r.matched} />
-              <Tags label="Missing required" list={r.required} />
-              <Tags label="Missing preferred" list={r.preferred} />
-            </>
-          )}
-          <Tags label="Recognized in resume" list={r.skills} />
-          <Tags label="Detected sections" list={Object.keys(r.sections)} />
+          <div className="skills-grid">
+            {job && (
+              <>
+                <Tags label="Matched" list={r.matched} />
+                <Tags label="Missing required" list={r.required} />
+                <Tags label="Missing preferred" list={r.preferred} />
+              </>
+            )}
+            <Tags label="Recognized in resume" list={r.skills} />
+            <Tags label="Detected sections" list={Object.keys(r.sections)} />
+          </div>
         </section>
-        <section className="card">
-          <h2>Next steps</h2>
+        <section
+          className="card improvements"
+          aria-labelledby="improvements-title"
+        >
+          <div className="improvements-heading">
+            <div>
+              <span className="eyebrow">YOUR ACTION PLAN</span>
+              <h2 id="improvements-title">Recommended Improvements</h2>
+              <p>
+                Start with the highest-priority items. Each recommendation is
+                based on your resume analysis.
+              </p>
+            </div>
+            <span className="improvements-count">
+              {actions.length}{" "}
+              {actions.length === 1 ? "recommendation" : "recommendations"}
+            </span>
+          </div>
           {!actions.length && (
-            <p>
-              No deductions under active checks. Verify accuracy before
-              applying.
-            </p>
+            <div className="improvement-empty">
+              <Check size={22} aria-hidden="true" />
+              <div>
+                <h3>No improvements flagged</h3>
+                <p>
+                  All active checks passed. Review your resume for accuracy
+                  before applying.
+                </p>
+              </div>
+            </div>
           )}
-          {actions.map((c) => (
-            <article key={c.name}>
-              <small className={c.priority}>
-                {c.priority} · {c.location}
-              </small>
-              <h3>{c.name}</h3>
-              <p>{c.evidence}</p>
-              {c.action}
-            </article>
-          ))}
+          <div className="improvements-list">
+            {actions.map((c) => (
+              <article className="improvement-item" key={c.name}>
+                <div className="improvement-meta">
+                  <span className={"priority-badge " + c.priority}>
+                    {c.priority} priority
+                  </span>
+                  <span className="improvement-score">{c.percent}% score</span>
+                </div>
+                <h3>{c.name}</h3>
+                <small>{c.location}</small>
+                <div className="improvement-evidence">
+                  <span>What we found</span>
+                  <p>{c.evidence}</p>
+                </div>
+                <div className="improvement-action">
+                  <span>What to improve</span>
+                  <p>
+                    {c.name === "Skill match"
+                      ? "Review the missing skills in the Skills section above. Add only those you can demonstrate."
+                      : c.action}
+                  </p>
+                  {c.name === "Skill match" && r.required.length > 0 && (
+                    <p>Missing required skills: {r.required.join(", ")}.</p>
+                  )}
+                </div>
+              </article>
+            ))}
+          </div>
+          <p className="improvement-note">
+            Only add accurate, verifiable skills and achievements. These
+            suggestions are not hiring predictions.
+          </p>
         </section>
       </div>
       <Coach r={r} />
@@ -214,7 +270,6 @@ export default function Home() {
     [report, show] = useState<Report>(),
     [drag, hover] = useState(false);
   const accounts = useAccounts();
-  const [synthetic, markSample] = useState(false);
   const [signed, sign] = useState(false),
     [save, keep] = useState(false),
     [tracking, track] = useState(false),
@@ -275,21 +330,16 @@ export default function Home() {
       return warn("Choose a nonempty PDF or DOCX up to 10 MB.");
     setFile(f);
   }
-  async function run(sample = false) {
+  async function run() {
     let timer: number | undefined;
     const controller = new AbortController();
     warn("");
     try {
       status("Preparing document…");
-      const f = sample
-        ? new File(
-            [await (await fetch("/graduate.pdf")).blob()],
-            "graduate.pdf",
-          )
-        : file;
+      const f = file;
       if (!f) throw Error("Choose your resume first.");
-      const description = job && !sample ? jd.trim() : "";
-      if (job && !sample && !z.string().min(2).safeParse(description).success)
+      const description = job ? jd.trim() : "";
+      if (job && !z.string().min(2).safeParse(description).success)
         throw Error("Add a job description.");
       const bytes = new TextEncoder().encode(description);
       const token = crypto.randomUUID();
@@ -313,10 +363,10 @@ export default function Home() {
           method: "POST",
           credentials: "include",
           headers: {
-            ...(save && tracking && !sample
+            ...(save && tracking
               ? { "X-Resume-Name": encodeURIComponent(resume.trim()) }
               : {}),
-            "X-SkillLens": save && !sample ? "save" : "guest",
+            "X-SkillLens": save ? "save" : "guest",
             "X-Progress-ID": token,
             "X-Job-Bytes": String(bytes.length),
           },
@@ -330,7 +380,6 @@ export default function Home() {
             ? data.detail
             : "Check the file and job description.",
         );
-      markSample(sample);
       show(data);
       window.scrollTo(0, 0);
     } catch (e) {
@@ -373,27 +422,16 @@ export default function Home() {
           <button aria-label="Toggle theme" onClick={() => theme(!dark)}>
             {dark ? <Sun /> : <Moon />}
           </button>
-          <button
-            className="outlineBtn hidden sm:flex"
-            onClick={() => {
-              show(undefined);
-              choose();
-              window.scrollTo(0, 0);
-            }}
-          >
-            New review
-          </button>
         </nav>
       </header>
       {report ? (
-        <>
-          {synthetic && (
-            <p className="text-center">
-              Synthetic sample · General review · Unsaved
-            </p>
-          )}
-          <Results r={report} reset={() => show(undefined)} />
-        </>
+        <Results
+          r={report}
+          reset={() => {
+            show(undefined);
+            window.scrollTo(0, 0);
+          }}
+        />
       ) : (
         <main>
           <div className="hero">
@@ -418,13 +456,6 @@ export default function Home() {
                   </span>
                 ))}
               </div>
-              <button
-                className="link"
-                disabled={!!busy}
-                onClick={() => run(true)}
-              >
-                Analyze synthetic sample <ArrowRight size={17} />
-              </button>
             </div>
             <section className="card upload" id="analyzer">
               <h2>Analyze your resume</h2>
@@ -558,13 +589,22 @@ export default function Home() {
                   </>
                 )}
               </button>
-              <small className="flex justify-center items-center gap-2 mt-4">
-                <LockKeyhole size={14} />
-                {process.env.NEXT_PUBLIC_HOSTED === "1"
-                  ? "Processed on the server"
-                  : "Processed locally"}{" "}
-                · No guest files saved
+              <small className="upload-privacy">
+                <LockKeyhole size={14} aria-hidden="true" />
+                <span>
+                  {process.env.NEXT_PUBLIC_HOSTED === "1"
+                    ? "Processed on the server. Original files are not saved."
+                    : "Processed locally. Original files are not saved."}{" "}
+                  <Link className="link" href="/privacy">
+                    Privacy
+                  </Link>
+                </span>
               </small>
+              {accounts === false && (
+                <small className="block text-center mt-2">
+                  Account saving is temporarily unavailable.
+                </small>
+              )}
             </section>
           </div>
           <section id="how">

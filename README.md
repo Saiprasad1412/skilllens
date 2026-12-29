@@ -1,5 +1,5 @@
 # SkillLens
-Local resume self-review for applicants. Upload an English PDF or DOCX, choose General review or Job match, inspect the evidence and download the PDF. The sample link runs a real synthetic file through FastAPI. Scores do not predict hiring.
+Local resume self-review for applicants. Upload an English PDF or DOCX, choose General review or Job match, inspect the evidence and download the PDF. Synthetic fixtures remain available for regression tests. Scores do not predict hiring.
 
 ## Start on this workstation
 Use PowerShell 7 in D:\SkillLens. Run each block in its own terminal. Keep the windows open. All project caches, the Python runtime and the PostgreSQL data directory live under this folder. The launcher pointed to a missing C:\Python312\python.exe so this workspace uses a managed CPython 3.12.16 on D.

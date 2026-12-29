@@ -18,29 +18,7 @@ export function Capabilities({ children }: { children: React.ReactNode }) {
       .catch(() => setEnabled(false));
   }, []);
   if (!hosted) return children;
-  return (
-    <Accounts.Provider value={enabled}>
-      {children}
-      <aside
-        style={{
-          background: "transparent",
-          color: "inherit",
-          padding: "12px 16px",
-          fontSize: "12px",
-          textAlign: "center",
-        }}
-      >
-        Privacy · Remove sensitive information before uploading. The server
-        processes your documents and job text and discards raw files.{" "}
-        {enabled === null
-          ? "Checking account availability…"
-          : enabled
-            ? "With an account, you can choose to save review findings and job descriptions in PostgreSQL."
-            : "Guest mode. Accounts and saving are unavailable."}{" "}
-        No password recovery email, OCR or semantic matching.
-      </aside>
-    </Accounts.Provider>
-  );
+  return <Accounts.Provider value={enabled}>{children}</Accounts.Provider>;
 }
 
 export function AccountRequired({ children }: { children: React.ReactNode }) {

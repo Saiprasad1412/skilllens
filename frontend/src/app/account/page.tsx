@@ -129,7 +129,7 @@ function Account() {
               </p>
               <div className="flex gap-4 flex-wrap">
                 <Link href="/" className="primary">
-                  New review
+                  Analyze a resume
                 </Link>
                 <Link className="link" href="/jobs">
                   Saved jobs
