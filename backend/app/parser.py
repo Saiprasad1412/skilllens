@@ -1,9 +1,9 @@
 import hashlib
 import itertools
 import math
-from pathlib import Path
 import re
 from io import BytesIO
+from pathlib import Path
 from zipfile import ZipFile
 
 import pymupdf

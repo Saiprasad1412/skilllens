@@ -581,8 +581,10 @@ export default function Home() {
             </details>
             <details>
               <summary>Which files work best?</summary>Use English text,
-              standard headings and one column. OCR, grammar checking and
-              semantic embeddings are unavailable.
+              standard headings and one column. Local English OCR can read up to
+              three scanned pages when installed. Grammar and spelling hints use
+              limited rules. Job duties use unscored lexical matches. Semantic
+              embeddings are off.
             </details>
             <details>
               <summary>Where does my data go?</summary>Only to the local API.

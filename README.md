@@ -1,5 +1,5 @@
 # SkillLens
-Local resume self-review for applicants. Upload an English text PDF or DOCX, choose General review or Job match, inspect the evidence and download the PDF. The sample link runs a real synthetic file through FastAPI. Scores do not predict hiring.
+Local resume self-review for applicants. Upload an English PDF or DOCX, choose General review or Job match, inspect the evidence and download the PDF. The sample link runs a real synthetic file through FastAPI. Scores do not predict hiring.
 
 ## Start on this workstation
 Use PowerShell 7 in D:\SkillLens. Run each block in its own terminal. Keep the windows open. All project caches, the Python runtime and the PostgreSQL data directory live under this folder. The launcher pointed to a missing C:\Python312\python.exe so this workspace uses a managed CPython 3.12.16 on D.
@@ -57,3 +57,15 @@ The production build runs locally with npm.cmd run start after stopping dev. Con
 
 See [architecture](docs/ARCHITECTURE.md), [API](docs/API_DOCUMENTATION.md), [database](docs/DATABASE_SCHEMA.md), [scoring](docs/SCORING_METHODOLOGY.md), [progress](docs/DEVELOPMENT_PROGRESS.md), [test results](docs/TEST_RESULTS.md), [limits](docs/KNOWN_ISSUES.md) and [next steps](docs/NEXT_STEPS.md).
 
+## Offline English OCR
+
+PyMuPDF provides Tesseract. The optional English file is installed locally and ignored by Git. To reproduce from the project root, download the official Apache-2.0 tessdata_fast English file. No document content is sent.
+
+~~~powershell
+. ./local.ps1
+New-Item -ItemType Directory -Force .local/tessdata | Out-Null
+curl.exe -fsSL https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/eng.traineddata -o .local/tessdata/eng.traineddata
+.venv/Scripts/python -m pytest backend/tests/test_quality.py -k scan
+~~~
+
+The worker checks SHA-256 against ENGLISH in backend/app/parser.py. Review any upstream changes before updating the pin. No automatic downloads. Blank pages or image pages with insufficient text trigger full-page OCR at 150 dpi. Limits are three OCR pages per PDF, 3 million rendered pixels and 3500 pixels per side per page within the 768 MiB worker and 15 second timeout. Each OCR page needs at least 12 English word matches and at most 2% replacement characters. This can miss recognition errors. Inspect the preview and prefer text exports for sparse pages.

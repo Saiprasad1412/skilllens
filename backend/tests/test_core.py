@@ -26,7 +26,7 @@ def test_samples(file):
     response = post(file.read_bytes(), file.suffix[1:])
     assert response.status_code == 200, response.text[:300]
     r = response.json()
-    assert r["skills"] and len(r["categories"]) == 6, r.get("detail")
+    assert r["skills"] and len(r["categories"]) == 7, r.get("detail")
     assert (
         "SkillLens"
         in pymupdf.open(stream=base64.b64decode(r["pdf"]), filetype="pdf")[0].get_text()

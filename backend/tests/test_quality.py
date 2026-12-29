@@ -49,7 +49,7 @@ def test_checks():
         and job["Skill match"] == 75
         and job["Relevant work"] == 50
     )
-    assert "Grammar" in base["excluded"]
+    assert "Grammar" not in base["excluded"]
     assert values("Projects\nPython SQL React " * 5)["Work samples"] == 0
     assert values("Projects\nPython SQL React", "SQL")["Relevant work"] == 0
     assert details(base["sections"], text)["Degree line"] == "Bachelor"
@@ -174,3 +174,31 @@ def test_scan_limits(monkeypatch, tmp_path):
         doc.new_page(width=2000, height=2000)
         with pytest.raises(Invalid, match="too large"):
             extract(doc.tobytes(), "pdf")
+
+
+def test_language_evidence():
+    jd = "Build Python dashboards and automate reports"
+    line = "Built Python dashboards and automated reports for clients."
+    text = "Projects\n" + line
+
+    def review(value):
+        return analyze(value, [], jd)
+
+    result = review(text)
+    assert result == review(text)
+    assert result["version"] == "1.3"
+    assert "Semantic relevance" in result["excluded"]
+    assert "Grammar" in review("Skills\nPython")["excluded"]
+
+    def evidence(value):
+        return {row["name"]: row for row in review(value)["categories"]}
+
+    assert "2/2" in evidence(text)["Relevant work"]["evidence"]
+    unrelated = "Projects\nManaged retail teams for clients."
+    assert "0/2" in evidence(unrelated)["Relevant work"]["evidence"]
+    assert result["score"] > review(unrelated)["score"]
+    assert result["score"] == review(text + ("\n" + line) * 20)["score"]
+    bad = evidence(text + "\nWe was responsible for the the team.")["Grammar"]
+    assert bad["percent"] == 50
+    assert "were" in bad["evidence"] and "the the" in bad["evidence"]
+    assert evidence(text + "\nI recieved a report.")["Grammar"]["percent"] == 75

@@ -1,4 +1,4 @@
-# Rule set 1.2
+# Rule set 1.3
 Applicant writing feedback only. This measures visible signals, never hiring suitability. No calibrated probability, employer ATS prediction or LLM scoring. Edit backend/app/weights.json for weights and data/skills/aliases.txt for phrase groups. Use positive weights, preserve names, increment version in score.py and rerun tests before comparing scores.
 
 Each active category is a percentage rounded to two decimals. The overall score is the nearest integer of sum(weight × percentage) / sum(active weights), with ties to even. A loss of 15 overall points is Critical, 5 is Important, less is Optional. Absent capabilities and inapplicable requirements leave the denominator. No credit for a disabled check.
@@ -14,8 +14,11 @@ Each active category is a percentage rounded to two decimals. The overall score 
 | Skill match |–|30| Fraction of distinct listed job skills present in recognized resume sections. Required and preferred groups weighted 3 to 1 when both exist. |
 | Relevant work |–|20| Fraction of distinct requested skills appearing in contextual work. |
 | Education |–|10| Exact overlap with at least one supported degree term when specified. |
-| Grammar |10|5| Unavailable, excluded. |
+| Grammar |10|5| Limited English rules below. |
 | Semantic relevance |–|15| No local embedding model, excluded. |
 
 Work includes internships, experience, projects and achievements. Each line needs two distinct non-skill words of at least two letters. No full-time tenure requirement. Matching is case insensitive with punctuation boundaries and longest phrase first. JD defaults to required until a preferred heading or cue. Required wins overlaps. Unsupported JDs trigger an error. The header is excluded from skill matching. Names, demographics, photos and parsed personal details are not scoring inputs. Broad word counts and ambiguous terms can still pick up incidental text. Verify extracted sections. Repetition cannot multiply distinct skill hits, but a list of different terms can still inflate coverage.
 
+Grammar needs three distinct non-skill words of two or more letters across Summary, Experience, Projects and Achievements. Starting at 100, subtract 25 per triggered rule up to four. Each shows its first match. Checks cover selected repeated function words, pronoun agreement and four spelling corrections. No matches does not guarantee correct English.
+
+For jobs with recognized skills, Relevant work also displays unscored lexical hints. A listed verb pairs with the first listed object within five following words before another action in the clause. Inflections and selected synonyms share a key. Compare distinct pairs against contextual work and show up to four gaps. See backend/app/language.py for vocabulary. This cannot interpret negation or measure semantic similarity. OCR notices carry no layout penalty. Compare scores within the same version.

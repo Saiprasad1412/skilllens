@@ -2,6 +2,7 @@ import json
 import re
 from pathlib import Path
 
+from .language import duty_note, grammar
 from .parser import sections
 
 HERE = Path(__file__).parent
@@ -94,7 +95,7 @@ def analyze(text, warnings, jd="", notify=lambda stage: None):
 
     check(
         "Readability",
-        1 - 0.25 * len(warnings),
+        1 - 0.25 * sum(not w.startswith("English OCR") for w in warnings),
         " ".join(warnings) or "Readable text, no layout flags detected.",
         "Simplify layout so parsers can preserve reading order.",
         "Document",
@@ -153,6 +154,16 @@ def analyze(text, warnings, jd="", notify=lambda stage: None):
         "Include a working email and phone so readers can reach you.",
         "Document",
     )
+    hints = grammar(s, pattern)
+    if hints is not None:
+        check(
+            "Grammar",
+            1 - len(hints) / 4,
+            "Limited English rules. "
+            + (" ".join(hints) or "No matching issues detected."),
+            "Review each suggestion in context before editing.",
+            "Summary and work sections",
+        )
     if need:
         groups = [(g, w) for g, w in [(req, 3), (pref, 1)] if g]
         ratio = sum(w * len(have & g) / len(g) for g, w in groups) / sum(
@@ -170,7 +181,8 @@ def analyze(text, warnings, jd="", notify=lambda stage: None):
             "Relevant work",
             len(covered) / len(need),
             f"{len(covered)}/{len(need)} job skills in work examples. Unshown: "
-            + ", ".join(sorted(need - covered)),
+            + ", ".join(sorted(need - covered))
+            + duty_note(work, jd),
             "Connect tools to concrete outcomes so readers can verify practical use.",
             "Experience, projects & achievements",
         )
@@ -198,7 +210,7 @@ def analyze(text, warnings, jd="", notify=lambda stage: None):
             "Critical" if loss >= 15 else "Important" if loss >= 5 else "Optional"
         )
     return {
-        "version": "1.2",
+        "version": "1.3",
         "mode": mode,
         "score": round(sum(r["weight"] * r["percent"] for r in rows) / total),
         "categories": rows,
