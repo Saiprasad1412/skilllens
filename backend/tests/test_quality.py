@@ -129,3 +129,48 @@ def test_progress_cleanup():
         assert active.pop("test") == labels["extract"]
 
     asyncio.run(scenario())
+
+
+def scan():
+    with pymupdf.open() as source, pymupdf.open() as target:
+        page = source.new_page()
+        page.insert_text(
+            (50, 90),
+            "Skills\nPython and Docker\nExperience\nBuilt reliable reports for twenty clients using Python\nImproved customer service and reduced waiting times\nEducation\nBachelor of Science",
+            fontsize=16,
+        )
+        raster = page.get_pixmap(dpi=150)
+        out = target.new_page()
+        out.insert_image(out.rect, pixmap=raster)
+        assert not out.get_text()
+        return target.tobytes(deflate=True)
+
+
+def test_scan_worker():
+    from backend.app.parser import TESSDATA
+
+    if not (TESSDATA / "eng.traineddata").exists():
+        pytest.skip("Install local English OCR data")
+    response = post(scan())
+    assert response.status_code == 200, response.text[:200]
+    result = response.json()
+    assert "Python" in result["skills"]
+    assert "English OCR" in result["categories"][0]["evidence"]
+
+
+def test_scan_limits(monkeypatch, tmp_path):
+    monkeypatch.setattr("backend.app.parser.TESSDATA", tmp_path)
+    with pytest.raises(Invalid, match="unavailable"):
+        extract(scan(), "pdf")
+    (tmp_path / "eng.traineddata").write_bytes(b"bad")
+    with pytest.raises(Invalid, match="validation"):
+        extract(scan(), "pdf")
+    with pymupdf.open() as doc:
+        for _ in range(4):
+            doc.new_page()
+        with pytest.raises(Invalid, match="3 scanned"):
+            extract(doc.tobytes(), "pdf")
+    with pymupdf.open() as doc:
+        doc.new_page(width=2000, height=2000)
+        with pytest.raises(Invalid, match="too large"):
+            extract(doc.tobytes(), "pdf")

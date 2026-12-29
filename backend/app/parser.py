@@ -1,4 +1,7 @@
+import hashlib
 import itertools
+import math
+from pathlib import Path
 import re
 from io import BytesIO
 from zipfile import ZipFile
@@ -23,6 +26,38 @@ HEADINGS = {
 }
 
 
+TESSDATA = Path(__file__).resolve().parents[2] / ".local/tessdata"
+ENGLISH = "7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2"
+
+
+def readable(text):
+    return (
+        len(re.findall(r"[a-zA-Z]{2,}", text)) >= 12
+        and text.count("�") <= len(text) * 0.02
+    )
+
+
+def recognize(page):
+    try:
+        with (TESSDATA / "eng.traineddata").open("rb") as model:
+            if hashlib.file_digest(model, "sha256").hexdigest() != ENGLISH:
+                raise Invalid("OCR English data failed validation. Export a text PDF.")
+    except OSError as exc:
+        raise Invalid("OCR English data unavailable. Export a text PDF.") from exc
+    try:
+        result = page.get_textpage_ocr(
+            full=True, language="eng", dpi=150, tessdata=str(TESSDATA)
+        )
+        text = result.extractText()
+    except (RuntimeError, ValueError, pymupdf.mupdf.FzErrorBase) as exc:
+        raise Invalid("Local OCR engine failed. Export a text PDF.") from exc
+    if not readable(text):
+        raise Invalid(
+            "OCR found too little readable English. Use a clearer scan or text PDF."
+        )
+    return text
+
+
 def extract(raw, kind):
     warnings = []
     if kind == "pdf" and raw.startswith(b"%PDF-"):
@@ -30,6 +65,7 @@ def extract(raw, kind):
             if doc.needs_pass or doc.is_repaired or not 1 <= len(doc) <= 15:
                 raise Invalid("Use an intact, unlocked PDF of 1–15 pages.")
             lines = []
+            scans = []
             for page in doc:
                 blocks = page.get_text("blocks", sort=True)
                 rows = {}
@@ -49,9 +85,32 @@ def extract(raw, kind):
                     warnings.append(
                         "Side-by-side text may read out of order. Check the preview and use one column."
                     )
-                lines.extend(b[4] for b in blocks)
+                content = "\n".join(b[4] for b in blocks if b[6] == 0)
+                if not readable(content) and (page.get_images() or not content.strip()):
+                    width, height = (
+                        math.ceil(v * 150 / 72)
+                        for v in (page.rect.width, page.rect.height)
+                    )
+                    if max(width, height) > 3500 or width * height > 3_000_000:
+                        raise Invalid(
+                            "OCR page too large. Use A4 or Letter at normal scale."
+                        )
+                    scans.append(page.number)
+                    if len(scans) > 3:
+                        raise Invalid(
+                            "OCR supports up to 3 scanned pages. Export a text PDF."
+                        )
+                lines.append(content)
                 if sum(map(len, lines)) > 80000:
                     raise Invalid("Document text exceeds 80,000 characters.")
+            for index in scans:
+                lines[index] = recognize(doc[index])
+            if scans:
+                warnings.append(
+                    "English OCR on pages "
+                    + ", ".join(str(i + 1) for i in scans)
+                    + ". Verify names, numbers and spelling in the preview."
+                )
     elif kind == "docx" and raw.startswith(b"PK\x03\x04"):
         with ZipFile(BytesIO(raw)) as z:
             entries = z.infolist()
@@ -85,13 +144,8 @@ def extract(raw, kind):
     text = "\n".join(lines).strip()
     if len(text) > 80000 or any(len(x) > 4000 for x in text.splitlines()):
         raise Invalid("Shorten the document or break up long lines.")
-    if (
-        len(re.findall(r"[a-zA-Z]{2,}", text)) < 12
-        or text.count("�") > len(text) * 0.02
-    ):
-        raise Invalid(
-            "Too little readable English text. Export a text-based document. OCR is unavailable."
-        )
+    if not readable(text):
+        raise Invalid("Too little readable English text. Export a text-based document.")
     return text, sorted(set(warnings))
 
 
