@@ -11,6 +11,7 @@ from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy.exc import SQLAlchemyError
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
@@ -18,12 +19,20 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from .accounts import router, save, session
 from .jobs import router as jobs_router
 from .progress import active, labels, process
-from .recovery import router as recovery_router
+from .settings import database, hosted, hosts, origin
 
-app = FastAPI(title="SkillLens", docs_url=None, redoc_url=None)
+app = FastAPI(
+    title="SkillLens",
+    docs_url=None,
+    redoc_url=None,
+    openapi_url=None if hosted else "/openapi.json",
+)
 
 app.include_router(router)
-app.include_router(recovery_router)
+if not hosted:
+    from .recovery import router as recovery_router
+
+    app.include_router(recovery_router)
 app.include_router(jobs_router)
 
 
@@ -41,22 +50,22 @@ async def invalid_input(request, exc):
     )
 
 
-origin = "http://127.0.0.1:3200"
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=[origin],
-    allow_credentials=True,
-    allow_methods=["GET", "POST", "DELETE"],
-    allow_headers=[
-        "X-Resume-Name",
-        "X-Progress-ID",
-        "X-Job-Bytes",
-        "X-SkillLens",
-        "Content-Type",
-    ],
-)
-app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "testserver"])
-slots = asyncio.Semaphore(2)
+if not hosted:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=[origin],
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "DELETE"],
+        allow_headers=[
+            "X-Resume-Name",
+            "X-Progress-ID",
+            "X-Job-Bytes",
+            "X-SkillLens",
+            "Content-Type",
+        ],
+    )
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=hosts, www_redirect=False)
+slots = asyncio.Semaphore(1 if hosted else 2)
 calls = deque()
 LIMIT = 10 * 1024**2
 
@@ -64,8 +73,12 @@ LIMIT = 10 * 1024**2
 @app.middleware("http")
 async def guard(request, call_next):
 
-    if request.method != "OPTIONS" and request.headers.get("origin", origin) != origin:
+    if (hosted or request.method != "OPTIONS") and request.headers.get(
+        "origin", origin
+    ) != origin:
         return JSONResponse({"detail": "Invalid origin"}, 403)
+    if hosted and request.method == "HEAD":
+        return await call_next(request)
     if request.method not in ("GET", "OPTIONS"):
         if "/analyze/" not in request.url.path:
             if request.headers.get("X-SkillLens") != "1":
@@ -101,7 +114,7 @@ async def duty_hint(result, job, executable, env, receive):
     fallback = (
         "Semantic duty hint unavailable. Lexical review only (unscored duty hints)."
     )
-    if os.getenv("SKILLLENS_MINILM") == "0":
+    if hosted or os.getenv("SKILLLENS_MINILM") == "0":
         return fallback
     sections = result["sections"]
     work = evidence(
@@ -145,6 +158,10 @@ async def analyze(
     x_job_bytes: int = Header(0, ge=0, le=24000),
 ):
     """Raw UTF-8 job description followed by document bytes. X-Job-Bytes specifies prefix size."""
+    if hosted and database is None and request.headers.get("X-SkillLens") == "save":
+        raise HTTPException(
+            503, "Saving disabled. Uncheck Save review for guest analysis."
+        )
     if slots.locked():
         raise HTTPException(429, "Busy. Retry shortly.")
     async with slots:
@@ -170,6 +187,23 @@ async def analyze(
                 # Bypass the venv redirector so kill() targets the actual worker.
                 executable = sys._base_executable
                 env = {**os.environ, "__PYVENV_LAUNCHER__": sys.executable}
+            if hosted:
+                env = {
+                    k: v
+                    for k, v in (env or os.environ).items()
+                    if k
+                    in {
+                        "PATH",
+                        "SystemRoot",
+                        "SYSTEMROOT",
+                        "TEMP",
+                        "TMP",
+                        "__PYVENV_LAUNCHER__",
+                        "PYTHONDONTWRITEBYTECODE",
+                        "LANG",
+                        "SKILLLENS_HOSTED",
+                    }
+                }
             proc = await asyncio.create_subprocess_exec(
                 executable,
                 "-m",
@@ -218,3 +252,55 @@ async def analyze(
                 request.receive,
             )
         return result
+
+
+@app.get("/healthz")
+async def health():
+    return {"status": "ok"}
+
+
+if hosted:
+    from pathlib import Path
+
+    account_slot = asyncio.Semaphore(1)
+
+    @app.middleware("http")
+    async def public_guard(request, call_next):
+        path = request.url.path
+        if request.headers.getlist("host") != hosts:
+            response = JSONResponse({"detail": "Invalid host"}, 400)
+        elif path.startswith("/api/") and not path.startswith(
+            ("/api/v1/analyze/", "/api/v1/progress/")
+        ):
+            if database is None:
+                response = JSONResponse(
+                    {"detail": "Guest demo only. Accounts and saving are disabled."},
+                    503,
+                )
+            elif account_slot.locked():
+                response = JSONResponse({"detail": "Busy. Retry shortly."}, 429)
+            else:
+                async with account_slot:
+                    response = await call_next(request)
+        else:
+            response = await call_next(request)
+        response.headers.update(
+            {
+                "Cache-Control": "no-store",
+                "X-Content-Type-Options": "nosniff",
+                "Referrer-Policy": "no-referrer",
+                "Strict-Transport-Security": "max-age=31536000",
+                "Content-Security-Policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'",
+            }
+        )
+        return response
+
+    class Export(StaticFiles):
+        async def get_response(self, path, scope):
+            if path in {"account", "jobs", "privacy", "terms", "about"}:
+                path += ".html"
+            if path == ".":
+                path = "index.html"
+            return await super().get_response(path, scope)
+
+    app.mount("/", Export(directory=Path("frontend/out")))

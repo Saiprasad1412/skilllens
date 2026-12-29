@@ -1,0 +1,12 @@
+services:
+  - type: web
+    name: skilllens
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /healthz
+    autoDeployTrigger: "off"
+    envVars:
+      - key: SKILLLENS_HOSTED
+        value: "1"

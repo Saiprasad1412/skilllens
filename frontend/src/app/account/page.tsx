@@ -27,12 +27,17 @@ async function request(
   method = "GET",
   body?: Record<string, string>,
 ) {
-  const res = await fetch("http://127.0.0.1:8100/api/v1/" + path, {
-    credentials: "include",
-    method,
-    headers: { "X-SkillLens": "1", "Content-Type": "application/json" },
-    body: body ? JSON.stringify(body) : undefined,
-  });
+  const res = await fetch(
+    (process.env.NEXT_PUBLIC_HOSTED === "1" ? "" : "http://127.0.0.1:8100") +
+      "/api/v1/" +
+      path,
+    {
+      credentials: "include",
+      method,
+      headers: { "X-SkillLens": "1", "Content-Type": "application/json" },
+      body: body ? JSON.stringify(body) : undefined,
+    },
+  );
   const data = await res.json();
   if (!res.ok) throw Error(data.detail);
   return data;
@@ -453,7 +458,7 @@ export default function Account() {
             <small>
               12–128 characters. Use a unique password. No email is sent.
             </small>
-            {!signup && (
+            {!signup && process.env.NEXT_PUBLIC_HOSTED !== "1" && (
               <Link className="link block mt-3" href="/forgot-password">
                 Forgot password?
               </Link>

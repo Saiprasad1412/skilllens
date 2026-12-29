@@ -6,7 +6,7 @@ from contextlib import suppress
 from fastapi import HTTPException
 
 labels = {
-    "start": "Starting local document reader",
+    "start": "Starting document reader",
     "extract": "Extracting document text",
     "parse": "Identifying sections",
     "skills": "Recognizing skills",

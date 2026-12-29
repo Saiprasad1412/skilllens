@@ -11,12 +11,17 @@ type Summary = {
 type Draft = { title: string; job: string; id?: number; version?: number };
 const blank: Draft = { title: "", job: "" };
 async function request(path = "", method = "GET", body?: Draft) {
-  const response = await fetch("http://127.0.0.1:8100/api/v1/jobs" + path, {
-    credentials: "include",
-    method,
-    headers: { "Content-Type": "application/json", "X-SkillLens": "1" },
-    body: body && JSON.stringify(body),
-  });
+  const response = await fetch(
+    (process.env.NEXT_PUBLIC_HOSTED === "1" ? "" : "http://127.0.0.1:8100") +
+      "/api/v1/jobs" +
+      path,
+    {
+      credentials: "include",
+      method,
+      headers: { "Content-Type": "application/json", "X-SkillLens": "1" },
+      body: body && JSON.stringify(body),
+    },
+  );
   const result = await response.json();
   if (!response.ok) throw Error(result.detail);
   return result;

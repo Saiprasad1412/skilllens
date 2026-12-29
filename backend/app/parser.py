@@ -1,6 +1,7 @@
 import hashlib
 import itertools
 import math
+import os
 import re
 from io import BytesIO
 from pathlib import Path
@@ -38,6 +39,8 @@ def readable(text):
 
 
 def recognize(page):
+    if os.getenv("SKILLLENS_HOSTED") == "1":
+        raise Invalid("OCR unavailable. Export a text PDF.")
     try:
         with (TESSDATA / "eng.traineddata").open("rb") as model:
             if hashlib.file_digest(model, "sha256").hexdigest() != ENGLISH:

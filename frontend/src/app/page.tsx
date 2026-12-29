@@ -21,7 +21,9 @@ import Coach from "./coach";
 import { motion } from "framer-motion";
 import { z } from "zod";
 
-const api = "http://127.0.0.1:8100/api/v1";
+const api =
+  (process.env.NEXT_PUBLIC_HOSTED === "1" ? "" : "http://127.0.0.1:8100") +
+  "/api/v1";
 type Row = {
   name: string;
   percent: number;
@@ -288,7 +290,7 @@ export default function Home() {
         throw Error("Add a job description.");
       const bytes = new TextEncoder().encode(description);
       const token = crypto.randomUUID();
-      status("Sending to local analyzer…");
+      status("Sending to analyzer…");
       timer = window.setInterval(async () => {
         try {
           const response = await fetch(api + "/progress/" + token, {
@@ -331,7 +333,7 @@ export default function Home() {
     } catch (e) {
       warn(
         e instanceof TypeError
-          ? "Cannot reach the local analysis service. Retry when it is running."
+          ? "Cannot reach the analysis service. Retry when it is running."
           : (e as Error).message,
       );
     } finally {
@@ -555,7 +557,10 @@ export default function Home() {
               </button>
               <small className="flex justify-center items-center gap-2 mt-4">
                 <LockKeyhole size={14} />
-                Processed locally · No guest files saved
+                {process.env.NEXT_PUBLIC_HOSTED === "1"
+                  ? "Processed on the server"
+                  : "Processed locally"}{" "}
+                · No guest files saved
               </small>
             </section>
           </div>
@@ -583,14 +588,24 @@ export default function Home() {
             </details>
             <details>
               <summary>Which files work best?</summary>Use English text,
-              standard headings and one column. Local English OCR can read up to
-              three scanned pages when installed. Grammar and spelling hints use
-              limited rules. Job duty hints are unscored. Local MiniLM compares
-              filtered work phrases when available. The PDF and saved reviews
-              retain lexical findings only.
+              standard headings and one column.{" "}
+              {process.env.NEXT_PUBLIC_HOSTED === "1" ? (
+                "Use text PDFs or DOCX. OCR and semantic comparisons are unavailable. Job hints use keyword matching only."
+              ) : (
+                <>
+                  Local English OCR can read up to three scanned pages when
+                  installed. Grammar and spelling hints use limited rules. Job
+                  duty hints are unscored. Local MiniLM compares filtered work
+                  phrases when available. The PDF and saved reviews retain
+                  lexical findings only.
+                </>
+              )}
             </details>
             <details>
-              <summary>Where does my data go?</summary>Only to the local API.
+              <summary>Where does my data go?</summary>
+              {process.env.NEXT_PUBLIC_HOSTED === "1"
+                ? "To this hosted server for in-memory analysis."
+                : "Only to the local API."}
               Close the tab to discard guest results. Downloaded reports stay on
               your device.
             </details>

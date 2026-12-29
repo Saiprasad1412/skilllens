@@ -4,7 +4,7 @@ import os
 
 
 def constrain():
-    limit = 768 * 1024**2
+    limit = (256 if os.getenv("SKILLLENS_HOSTED") == "1" else 768) * 1024**2
     if os.name == "nt":
         import ctypes as ct
         from ctypes import wintypes as win

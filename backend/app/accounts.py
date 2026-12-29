@@ -1,6 +1,7 @@
 import hashlib
 import hmac
 import json
+import os
 import secrets
 from pathlib import Path
 from urllib.parse import unquote
@@ -11,17 +12,21 @@ from fastapi import APIRouter, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field
 from sqlalchemy import create_engine, text
 
+from .settings import database, hosted
+
 router = APIRouter(prefix="/api/v1")
 key = Path(".local/appkey")
 engine = (
     create_engine(
-        "postgresql+psycopg://skilllens:"
+        database
+        if hosted
+        else "postgresql+psycopg://skilllens:"
         + key.read_text().strip()
         + "@127.0.0.1:55434/skilllens",
         hide_parameters=True,
         connect_args={"connect_timeout": 3},
     )
-    if key.exists()
+    if (database is not None if hosted else key.exists())
     else None
 )
 hasher = PasswordHasher()
@@ -93,7 +98,13 @@ def login(data: Credentials, response: Response, request: Request):
             {"d": digest(token), "u": row.id},
         )
     response.set_cookie(
-        cookie, token, max_age=28800, httponly=True, samesite="strict", path="/api/v1"
+        cookie,
+        token,
+        max_age=28800,
+        httponly=True,
+        samesite="strict",
+        secure=hosted,
+        path="/api/v1",
     )
     return {"email": data.email.lower()}
 
@@ -121,11 +132,13 @@ def change_password(data: PasswordChange, request: Request, response: Response):
         if data.current_password == data.new_password:
             raise HTTPException(422, "Choose a different password.")
         c.execute(
-            text("update users set password_hash=:pw,reset_digest=null,reset_until=null where id=:u"),
+            text(
+                "update users set password_hash=:pw,reset_digest=null,reset_until=null where id=:u"
+            ),
             {**params, "pw": hasher.hash(data.new_password)},
         )
         c.execute(text("delete from sessions where owner_id=:u"), params)
-    response.delete_cookie(cookie, path="/api/v1")
+    response.delete_cookie(cookie, secure=hosted, path="/api/v1")
     return {"changed": True}
 
 
@@ -145,7 +158,7 @@ def saved_job(item: int, request: Request):
 def logout(request: Request, response: Response):
     with db() as c:
         c.execute(text("delete from sessions where digest=:d"), {"d": session(request)})
-    response.delete_cookie(cookie, path="/api/v1")
+    response.delete_cookie(cookie, secure=hosted, path="/api/v1")
     return {"deleted": True}
 
 
@@ -160,7 +173,7 @@ def me(request: Request):
 def remove(request: Request, response: Response):
     with db() as c:
         c.execute(text("delete from users where id=:u"), {"u": current(c, request).id})
-    response.delete_cookie(cookie, path="/api/v1")
+    response.delete_cookie(cookie, secure=hosted, path="/api/v1")
     return {"deleted": True}
 
 
@@ -248,7 +261,11 @@ def track(c, owner, name, document):
     """),
         {"u": owner, "name": clean(unquote(name), 60)},
     ).scalar_one()
-    mac = hmac.new(key.read_bytes(), f"resume:{owner}:{series}:".encode(), "sha256")
+    mac = hmac.new(
+        os.environ["SKILLLENS_APP_KEY"].encode() if hosted else key.read_bytes(),
+        f"resume:{owner}:{series}:".encode(),
+        "sha256",
+    )
     mac.update(document)
     return c.execute(
         text("""

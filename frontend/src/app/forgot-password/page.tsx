@@ -3,6 +3,13 @@ import Link from "next/link";
 import { useState, type FormEvent } from "react";
 
 export default function Recovery() {
+  return process.env.NEXT_PUBLIC_HOSTED === "1" ? (
+    <p>Password recovery is unavailable.</p>
+  ) : (
+    <DevelopmentRecovery />
+  );
+}
+function DevelopmentRecovery() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [done, setDone] = useState(false);
@@ -18,7 +25,11 @@ export default function Recovery() {
     setMessage("");
     try {
       const response = await fetch(
-        "http://127.0.0.1:8100/api/v1/recovery/" + action,
+        (process.env.NEXT_PUBLIC_HOSTED === "1"
+          ? ""
+          : "http://127.0.0.1:8100") +
+          "/api/v1/recovery/" +
+          action,
         {
           method: "POST",
           credentials: "include",
