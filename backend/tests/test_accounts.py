@@ -33,8 +33,9 @@ def test_ownership():
         assert (
             a.post(
                 "/api/v1/analyze/pdf",
-                headers={"X-SkillLens": "save"},
-                content=Path("data/sample-resumes/graduate.pdf").read_bytes(),
+                headers={"X-SkillLens": "save", "X-Job-Bytes": "12"},
+                content=b"Python & SQL"
+                + Path("data/sample-resumes/graduate.pdf").read_bytes(),
             ).status_code
             == 200
         )
@@ -42,7 +43,22 @@ def test_ownership():
         assert "text" not in item["findings"]
         assert b.get("/api/v1/history").json() == []
         path = "/api/v1/history/" + str(item["id"])
+        assert a.get(path + "/job").json() == {"job": "Python & SQL"}
+        assert b.get(path + "/job").status_code == 404
         assert b.delete(path).status_code == 404
+        other = TestClient(app)
+        other.headers["X-SkillLens"] = "1"
+        assert other.post("/api/v1/login", json=data).status_code == 200
+        replacement = str(uuid4())
+        change = {"current_password": str(uuid4()), "new_password": replacement}
+        assert b.post("/api/v1/password", json=change).status_code == 403
+        change["current_password"] = data["password"]
+        assert b.post("/api/v1/password", json=change).status_code == 200
+        assert b.get("/api/v1/me").status_code == 401
+        assert other.get("/api/v1/me").status_code == 401
+        assert b.post("/api/v1/login", json=data).status_code == 401
+        data["password"] = replacement
+        assert b.post("/api/v1/login", json=data).status_code == 200
         assert a.delete(path).status_code == 200
         assert a.get("/api/v1/history").json() == []
     finally:

@@ -4,3 +4,5 @@ POST /register then /login with email and password JSON. GET /me, GET /history?b
 
 
 Send a fresh crypto.randomUUID() as X-Progress-ID on analyze. Poll GET /progress/{id} with the same cookies. Only fixed stage labels are returned. Missing, finished or different-session requests return a null stage. Guest IDs are bearer capabilities. Use one API process and disable access logs.
+
+POST /password takes current_password and new_password with the account mutation header. Success invalidates every session for that owner and clears the caller cookie. GET /history/{id}/job returns the saved job for the signed-in owner or 404 for unavailable entries.

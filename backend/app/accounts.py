@@ -73,7 +73,7 @@ def register(data: Credentials):
 def login(data: Credentials, response: Response, request: Request):
     with db() as c:
         row = c.execute(
-            text("select id,password_hash from users where email=:email"),
+            text("select id,password_hash from users where email=:email for update"),
             {"email": data.email.lower()},
         ).first()
         try:
@@ -94,6 +94,49 @@ def login(data: Credentials, response: Response, request: Request):
         cookie, token, max_age=28800, httponly=True, samesite="strict", path="/api/v1"
     )
     return {"email": data.email.lower()}
+
+
+class PasswordChange(BaseModel):
+    current_password: str = Field(min_length=12, max_length=128)
+    new_password: str = Field(min_length=12, max_length=128)
+
+
+@router.post("/password")
+def change_password(data: PasswordChange, request: Request, response: Response):
+    with db() as c:
+        owner = current(c, request).id
+        params = {"u": owner}
+        # Serialize with login before revoking all sessions.
+        old = c.execute(
+            text("select password_hash from users where id=:u for update"), params
+        ).scalar_one_or_none()
+        if not old or current(c, request).id != owner:
+            raise HTTPException(401, "Sign in first.")
+        try:
+            hasher.verify(old, data.current_password)
+        except VerifyMismatchError:
+            raise HTTPException(403, "Incorrect current password.")
+        if data.current_password == data.new_password:
+            raise HTTPException(422, "Choose a different password.")
+        c.execute(
+            text("update users set password_hash=:pw where id=:u"),
+            {**params, "pw": hasher.hash(data.new_password)},
+        )
+        c.execute(text("delete from sessions where owner_id=:u"), params)
+    response.delete_cookie(cookie, path="/api/v1")
+    return {"changed": True}
+
+
+@router.get("/history/{item}/job")
+def saved_job(item: int, request: Request):
+    with db() as c:
+        job = c.execute(
+            text("select job from analyses where owner_id=:u and id=:i"),
+            {"u": current(c, request).id, "i": item},
+        ).scalar_one_or_none()
+        if not job:
+            raise HTTPException(404, "Job description unavailable.")
+        return {"job": job}
 
 
 @router.delete("/logout")

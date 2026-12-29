@@ -23,12 +23,29 @@ def post(raw, kind="pdf", jd=b""):
 
 @pytest.mark.parametrize("file", list(Path("data/sample-resumes").glob("*")))
 def test_samples(file):
-    r = post(file.read_bytes(), file.suffix[1:]).json()
+    response = post(file.read_bytes(), file.suffix[1:])
+    assert response.status_code == 200, response.text[:300]
+    r = response.json()
     assert r["skills"] and len(r["categories"]) == 6, r.get("detail")
     assert (
         "SkillLens"
         in pymupdf.open(stream=base64.b64decode(r["pdf"]), filetype="pdf")[0].get_text()
     )
+
+
+def test_rate_limit(monkeypatch):
+    from backend.app import main
+
+    # Exercise middleware without launching document workers.
+    from types import SimpleNamespace
+
+    now = 100
+    monkeypatch.setattr(main, "time", SimpleNamespace(monotonic=lambda: now))
+    for _ in range(30):
+        assert post(b"", "invalid").status_code == 422
+    assert post(b"", "invalid").status_code == 429
+    now += 61
+    assert post(b"", "invalid").status_code == 422
 
 
 def test_match():

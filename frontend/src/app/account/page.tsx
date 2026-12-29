@@ -20,7 +20,11 @@ type Item = {
     }[];
   };
 };
-async function request(path: string, method = "GET", body?: Login) {
+async function request(
+  path: string,
+  method = "GET",
+  body?: Record<string, string>,
+) {
   const res = await fetch("http://127.0.0.1:8100/api/v1/" + path, {
     credentials: "include",
     method,
@@ -114,6 +118,52 @@ export default function Account() {
                 </button>
               </div>
             </section>
+            <details className="card my-5">
+              <summary>Change password</summary>
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  const fields = new FormData(event.currentTarget);
+                  void act(async () => {
+                    await request("password", "POST", {
+                      current_password: String(fields.get("current")),
+                      new_password: String(fields.get("next")),
+                    });
+                    location.reload();
+                  });
+                }}
+              >
+                <p>
+                  Changing your password signs you out on all devices. Sign in
+                  again with your new password.
+                </p>
+                <label>
+                  Current password
+                  <input
+                    type="password"
+                    name="current"
+                    autoComplete="current-password"
+                    minLength={12}
+                    maxLength={128}
+                    required
+                  />
+                </label>
+                <label>
+                  New password (12-128 characters)
+                  <input
+                    type="password"
+                    name="next"
+                    autoComplete="new-password"
+                    minLength={12}
+                    maxLength={128}
+                    required
+                  />
+                </label>
+                <button className="primary my-5">
+                  Change password and sign out
+                </button>
+              </form>
+            </details>
             <p>
               {history.length
                 ? "Select two reviews of the same type to compare. Use the same job for a meaningful comparison."
@@ -181,6 +231,11 @@ export default function Account() {
                 </div>
                 <details>
                   <summary>Saved findings</summary>
+                  {h.job && (
+                    <a className="link" href={"/?review=" + h.id}>
+                      Reuse job description
+                    </a>
+                  )}
                   <p className="whitespace-pre-wrap break-words">{h.job}</p>
                   {h.findings.categories.map((c) => (
                     <article key={c.name}>

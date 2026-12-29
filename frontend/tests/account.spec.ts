@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 test("create, save, review, delete", async ({ page }) => {
   test.setTimeout(70000);
   const email = randomUUID() + "@example.test";
-  const password = randomUUID();
+  let password = randomUUID();
   const api = "http://127.0.0.1:8100/api/v1/";
   const headers = { "X-SkillLens": "1" };
   let created = false;
@@ -27,6 +27,8 @@ test("create, save, review, delete", async ({ page }) => {
     expect(registered.status()).toBe(200);
     expect((await login)?.status()).toBe(200);
     await page.getByText("New review").click({ timeout: 15000 });
+    await page.getByText("Job match").click();
+    await page.locator("textarea").fill("Required: Python, SQL");
     await page.getByLabel(/Save review/).check();
     await page
       .locator("input[type=file]")
@@ -59,6 +61,22 @@ test("create, save, review, delete", async ({ page }) => {
     await expect(
       page.locator("details[open]").getByText(/Readability/),
     ).toBeVisible();
+    await page.getByText("Reuse job description").first().click();
+    await expect(page.locator("textarea")).toHaveValue("Required: Python, SQL");
+    await page.getByText("Account", { exact: true }).click();
+    await page.getByText("Change password", { exact: true }).click();
+    await page.getByLabel("Current password").fill(password);
+    const replacement = randomUUID();
+    await page.getByLabel(/New password/).fill(replacement);
+    const changed = page.waitForResponse(
+      (r) => r.url() === api + "password" && r.request().method() === "POST",
+    );
+    await page.getByText("Change password and sign out").click();
+    expect((await changed).ok()).toBeTruthy();
+    password = replacement;
+    await page.getByLabel("Email").fill(email);
+    await page.getByLabel("Password", { exact: true }).fill(password);
+    await page.getByRole("button", { name: "Sign in" }).click();
     page.on("dialog", (dialog) => dialog.accept());
     await page.getByText("Delete account").click();
     await expect(page.getByLabel("Email")).toBeVisible();

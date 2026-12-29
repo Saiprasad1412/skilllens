@@ -3,3 +3,5 @@ Guest browser flows verified. PostgreSQL and accounts next.
 PostgreSQL accounts, saved reviews, comparison and deletion verified except comparison UI. Continue with hardening and quality checks.
 
 29 Dec 2026. Phases 1–4 guest path working, including PDF/DOCX, job gaps, weighted explanations, accessible upload and responsive report. Phase 5 isolated local accounts and history. Phase 6 local template coach, interview prompts, role overlap, learning suggestions and saved comparison. Phase 7 backend and browser suites passed. Phase 8 production frontend build verified and optional guest container files prepared only. Remaining gaps tracked in KNOWN_ISSUES.md. Added 768 MiB worker cap, section hints and multi-column word checks. Use README for restart.
+
+29 Dec 2026. Worker stages now drive live progress. Account comparison, current-password verification, all-session revocation and reuse of saved job text are implemented. No independent jobs table or password recovery yet.

@@ -212,9 +212,29 @@ export default function Home() {
   const [signed, sign] = useState(false),
     [save, keep] = useState(false);
   useEffect(() => {
-    fetch(api + "/me", { credentials: "include" })
-      .then((r) => sign(r.ok))
-      .catch(() => sign(false));
+    const review = new URLSearchParams(location.search).get("review");
+    const controller = new AbortController();
+    const options = {
+      credentials: "include" as const,
+      signal: controller.signal,
+    };
+    fetch(api + "/me", options)
+      .then(async (r) => {
+        sign(r.ok);
+        if (!review || !/^\d+$/.test(review)) return;
+        if (!r.ok) throw Error();
+        const saved = await fetch(api + "/history/" + review + "/job", options);
+        if (!saved.ok) throw Error();
+        const data = await saved.json();
+        edit(data.job);
+        mode(true);
+        history.replaceState(null, "", "/");
+      })
+      .catch(() => {
+        if (review && !controller.signal.aborted)
+          warn("Cannot load this saved job. Check your account and review.");
+      });
+    return () => controller.abort();
   }, []);
   const input = useRef<HTMLInputElement>(null);
   function choose(f?: File) {
