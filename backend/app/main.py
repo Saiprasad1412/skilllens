@@ -1,5 +1,6 @@
 import asyncio
 import json
+import os
 import re
 import sys
 import time
@@ -122,29 +123,36 @@ async def analyze(
         if key:
             active[key] = labels["start"]
         try:
+            executable, env = sys.executable, None
+            if sys.platform == "win32" and sys.prefix != sys.base_prefix:
+                # Bypass the venv redirector so kill() targets the actual worker.
+                executable = sys._base_executable
+                env = {**os.environ, "__PYVENV_LAUNCHER__": sys.executable}
             proc = await asyncio.create_subprocess_exec(
-                sys.executable,
+                executable,
                 "-m",
                 "backend.app.worker",
                 kind,
                 str(x_job_bytes),
+                env=env,
                 stdin=asyncio.subprocess.PIPE,
                 stdout=asyncio.subprocess.PIPE,
                 stderr=asyncio.subprocess.PIPE,
             )
+        except OSError:
+            active.pop(key, None)
+            raise HTTPException(503, "Document reader unavailable.") from None
         except BaseException:
             active.pop(key, None)
             raise
         try:
-            output = await process(proc, bytes(data), key)
+            output = await process(proc, bytes(data), key, request.receive)
         except (BrokenPipeError, ConnectionResetError):
             raise HTTPException(422, "Document reader closed unexpectedly.")
         except TimeoutError:
             raise HTTPException(422, "Document took too long to read.")
         finally:
-            if proc.returncode is None:
-                proc.kill()
-                await proc.wait()
+            active.pop(key, None)
         try:
             result = json.loads(output.splitlines()[-1])
         except (ValueError, IndexError):

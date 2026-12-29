@@ -34,10 +34,10 @@ def test_samples(file):
 
 
 def test_rate_limit(monkeypatch):
-    from backend.app import main
-
     # Exercise middleware without launching document workers.
     from types import SimpleNamespace
+
+    from backend.app import main
 
     now = 100
     monkeypatch.setattr(main, "time", SimpleNamespace(monotonic=lambda: now))
@@ -57,6 +57,7 @@ def test_worker_timeout(monkeypatch):
 
     # Expire only the reader deadline, leaving the upload timer untouched.
     timer = Mock(wraps=asyncio)
+    timer.FIRST_COMPLETED = asyncio.FIRST_COMPLETED
     timer.timeout.side_effect = lambda seconds: asyncio.timeout(0)
     monkeypatch.setattr(progress, "asyncio", timer)
     token = str(uuid4())

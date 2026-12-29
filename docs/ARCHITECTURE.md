@@ -2,3 +2,5 @@ Next.js App Router client → loopback FastAPI → disposable Python worker via 
 Worker memory capped at 768 MiB via Windows job object or POSIX address space. DOCX expansion capped at 30 MB and 300 entries, PDF 15 pages, extracted text 80k characters. Model integrations disabled. Coaching runs in the browser without sending content elsewhere.
 
 Development recovery uses an owner-only NTFS mailbox outside the web root and a single API process. Only synthetic @example.test accounts receive a random 32-byte URL-safe code. There is no mailbox HTTP endpoint.
+
+After upload, the API races worker completion against ASGI disconnect. Cancellation terminates the worker, drains pipes and waits for exit before releasing capacity. On Windows CPython the base interpreter runs with the venv launcher environment to avoid leaving a child behind when killing the redirector.
