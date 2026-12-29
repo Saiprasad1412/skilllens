@@ -1,0 +1,2 @@
+Required: Python, FastAPI, SQL, PostgreSQL
+Preferred: Docker, AWS

@@ -1,0 +1,10 @@
+fastapi
+uvicorn
+pymupdf
+python-docx
+pytest
+httpx
+sqlalchemy
+alembic
+psycopg[binary]
+argon2-cffi

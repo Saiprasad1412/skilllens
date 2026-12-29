@@ -1,0 +1,80 @@
+JavaScript|JS
+Java
+C++
+C#
+C
+React Native
+React|React.js|ReactJS
+Node.js|Node|NodeJS
+TypeScript|TS
+Python
+FastAPI
+Django
+Flask
+HTML
+CSS
+Next.js|NextJS
+Angular
+Vue|Vue.js
+SQL
+PostgreSQL|Postgres
+MySQL
+MongoDB
+Redis
+Go|Golang
+Rust
+.NET
+Spring Boot
+Git
+GitHub Actions
+REST|RESTful
+GraphQL
+AWS|Amazon Web Services
+Azure
+GCP|Google Cloud
+Docker
+Kubernetes|K8s
+Terraform
+Linux
+CI/CD
+Machine Learning|ML
+Artificial Intelligence|AI
+Natural Language Processing|NLP
+Deep Learning
+PyTorch
+TensorFlow
+scikit-learn|sklearn
+pandas
+NumPy
+Data Analysis|Data Analytics
+Power BI|PowerBI
+Tableau
+Excel
+Statistics
+R
+Business Analysis
+Requirements Gathering
+Agile
+Scrum
+Jira
+SEO|Search Engine Optimization
+SEM
+Google Analytics
+Content Marketing
+Digital Marketing
+Social Media
+Salesforce
+Financial Modeling|Financial Modelling
+Accounting
+Forecasting
+Budgeting
+Audit
+Recruitment|Recruiting
+Human Resources|HR
+Payroll
+Onboarding
+Talent Acquisition
+Communication
+Leadership
+Teamwork
+Problem Solving|Problem-solving

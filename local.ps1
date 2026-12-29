@@ -1,0 +1,7 @@
+$env:TEMP=$env:TMP="$PWD\.tmp"
+$env:HOME=$env:USERPROFILE=$env:APPDATA=$env:LOCALAPPDATA="$PWD\.local"
+$env:PIP_CACHE_DIR=$env:XDG_CACHE_HOME=$env:npm_config_cache=$env:HF_HOME=$env:PLAYWRIGHT_BROWSERS_PATH="$PWD\.cache"
+$env:NEXT_TELEMETRY_DISABLED=$env:PYTHONDONTWRITEBYTECODE=$env:PIP_DISABLE_PIP_VERSION_CHECK="1"
+$env:UV_CACHE_DIR="$PWD\.cache\uv"
+$env:UV_PYTHON_INSTALL_DIR="$PWD\.local\python"
+$env:UV_PYTHON_BIN_DIR="$PWD\.local"

@@ -1,0 +1,67 @@
+import asyncio, json, sys, time
+from collections import deque
+from typing import Literal
+from fastapi import FastAPI, Request, HTTPException, Header
+from fastapi.middleware.cors import CORSMiddleware
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+
+app = FastAPI(title="SkillLens")
+origin = "http://127.0.0.1:3200"
+app.add_middleware(CORSMiddleware,allow_origins=[origin],allow_credentials=True,
+                   allow_methods=["GET","POST","DELETE"],allow_headers=["X-Job-Bytes","X-SkillLens","Content-Type"])
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1","testserver"])
+slots = asyncio.Semaphore(2)
+calls = deque()
+LIMIT = 10*1024**2
+
+@app.middleware("http")
+async def guard(request, call_next):
+    from fastapi.responses import JSONResponse
+    if request.headers.get("origin",origin)!=origin:
+        return JSONResponse({"detail":"Invalid origin"},403)
+    if request.method not in ("GET","OPTIONS"):
+        now = time.monotonic()
+        while calls and calls[0]<now-60:
+            calls.popleft()
+        if len(calls)>=30:
+            return JSONResponse({"detail":"Try again in one minute."},429)
+        calls.append(now)
+    response = await call_next(request)
+    response.headers["Cache-Control"]="no-store"
+    return response
+
+@app.post("/api/v1/analyze/{kind}")
+async def analyze(request: Request, kind: Literal["pdf","docx"], x_job_bytes:int=Header(0,ge=0,le=24000)):
+    """Raw UTF-8 job description followed by document bytes. X-Job-Bytes specifies prefix size."""
+    if slots.locked():
+        raise HTTPException(429,"Busy. Retry shortly.")
+    async with slots:
+        data = bytearray()
+        try:
+            async with asyncio.timeout(15):
+                async for chunk in request.stream():
+                    if len(data)+len(chunk)>LIMIT+x_job_bytes:
+                        raise HTTPException(413,"Maximum upload is 10 MB.")
+                    data.extend(chunk)
+        except TimeoutError:
+            raise HTTPException(408,"Upload timed out.")
+        if len(data)<=x_job_bytes:
+            raise HTTPException(422,"Empty file.")
+        proc = await asyncio.create_subprocess_exec(sys.executable,"-m","backend.app.worker",kind,str(x_job_bytes),
+            stdin=asyncio.subprocess.PIPE,stdout= asyncio.subprocess.PIPE,stderr=asyncio.subprocess.DEVNULL)
+        try:
+            output,_ = await asyncio.wait_for(proc.communicate(bytes(data)),15)
+        except TimeoutError:
+            raise HTTPException(422,"Document took too long to read.")
+        finally:
+            if proc.returncode is None:
+                proc.kill()
+                await proc.wait()
+        try:
+            result=json.loads(output.splitlines()[-1])
+        except (ValueError,IndexError):
+            raise HTTPException(422,"Unable to process file.")
+        if "error" in result:
+            raise HTTPException(422,result["error"])
+        return result
+

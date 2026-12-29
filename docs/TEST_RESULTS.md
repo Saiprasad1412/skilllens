@@ -1,0 +1,1 @@
+Backend milestone: 17 passed in 123.56s via .venv\Scripts\python -m pytest -q -x. One Starlette httpx deprecation warning. Ten files, corrupt/empty cases, repeatability, job ranking and normalization.
