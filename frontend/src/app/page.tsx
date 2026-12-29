@@ -212,7 +212,10 @@ export default function Home() {
   const [signed, sign] = useState(false),
     [save, keep] = useState(false);
   useEffect(() => {
-    const review = new URLSearchParams(location.search).get("review");
+    const query = new URLSearchParams(location.search);
+    const review = query.get("review");
+    const jobId = query.get("job");
+    const version = query.get("version");
     const controller = new AbortController();
     const options = {
       credentials: "include" as const,
@@ -221,9 +224,17 @@ export default function Home() {
     fetch(api + "/me", options)
       .then(async (r) => {
         sign(r.ok);
-        if (!review || !/^\d+$/.test(review)) return;
+        if (!review && !jobId) return;
+        if (
+          !/^\d+$/.test(review || jobId || "") ||
+          (version && !/^\d+$/.test(version))
+        )
+          throw Error();
         if (!r.ok) throw Error();
-        const saved = await fetch(api + "/history/" + review + "/job", options);
+        const path = review
+          ? "/history/" + review + "/job"
+          : "/jobs/" + jobId + (version ? "?version=" + version : "");
+        const saved = await fetch(api + path, options);
         if (!saved.ok) throw Error();
         const data = await saved.json();
         edit(data.job);
@@ -231,7 +242,7 @@ export default function Home() {
         history.replaceState(null, "", "/");
       })
       .catch(() => {
-        if (review && !controller.signal.aborted)
+        if ((review || jobId) && !controller.signal.aborted)
           warn("Cannot load this saved job. Check your account and review.");
       });
     return () => controller.abort();

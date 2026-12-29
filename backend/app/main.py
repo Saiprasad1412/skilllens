@@ -1,5 +1,6 @@
 import asyncio
 import json
+import re
 import sys
 import time
 from collections import deque
@@ -14,11 +15,13 @@ from starlette.concurrency import run_in_threadpool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .accounts import router, save, session
+from .jobs import router as jobs_router
 from .progress import active, labels, process
 
 app = FastAPI(title="SkillLens", docs_url=None, redoc_url=None)
 
 app.include_router(router)
+app.include_router(jobs_router)
 
 
 @app.exception_handler(SQLAlchemyError)
@@ -28,6 +31,8 @@ async def database_error(request, exc):
 
 @app.exception_handler(RequestValidationError)
 async def invalid_input(request, exc):
+    if request.url.path.startswith("/api/v1/jobs"):
+        return JSONResponse({"detail": "Check title, description and version."}, 422)
     return JSONResponse(
         {"detail": "Invalid input. Check email and password (12–128 characters)."}, 422
     )
@@ -58,7 +63,8 @@ async def guard(request, call_next):
                 return JSONResponse({"detail": "Missing request header"}, 403)
             if request.method == "POST":
                 size = request.headers.get("content-length", "")
-                if not size.isdigit() or len(size) > 5 or int(size) > 4096:
+                maximum = 40000 if re.fullmatch(r"/api/v1/jobs(?:/[0-9]+)?", request.url.path) else 4096
+                if not size.isdigit() or len(size) > 5 or int(size) > maximum:
                     return JSONResponse({"detail": "Invalid body size"}, 413)
         now = time.monotonic()
         while calls and calls[0] < now - 60:

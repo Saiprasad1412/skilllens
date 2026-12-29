@@ -6,3 +6,5 @@ POST /register then /login with email and password JSON. GET /me, GET /history?b
 Send a fresh crypto.randomUUID() as X-Progress-ID on analyze. Poll GET /progress/{id} with the same cookies. Only fixed stage labels are returned. Missing, finished or different-session requests return a null stage. Guest IDs are bearer capabilities. Use one API process and disable access logs.
 
 POST /password takes current_password and new_password with the account mutation header. Success invalidates every session for that owner and clears the caller cookie. GET /history/{id}/job returns the saved job for the signed-in owner or 404 for unavailable entries.
+
+Authenticated jobs under /api/v1 use the same account mutation header and rate limit. GET /jobs lists 30 summaries by descending id, optionally with ?before=id. POST /jobs accepts title and job. POST /jobs/{id} also requires the current integer version and returns 409 on conflict. Both return id and version. Only these job writes allow up to 40000 bytes of JSON. GET /jobs/{id} returns the latest description or ?version=n with title and timestamps. DELETE /jobs/{id} removes all versions. Missing and foreign jobs return 404.

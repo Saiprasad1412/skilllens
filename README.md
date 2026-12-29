@@ -21,6 +21,13 @@ npm.cmd run dev
 ```
 Open http://127.0.0.1:3200 (use this exact host). The API schema is at http://127.0.0.1:8100/openapi.json. PostgreSQL binds to 127.0.0.1:55434. Stop web and API with Ctrl+C. Stop PostgreSQL from the root with `& '.\.local\pg\node_modules\@embedded-postgres\windows-x64\native\bin\pg_ctl.exe' -D .local/db -m fast stop` after sourcing local.ps1.
 
+## Saved jobs
+For an existing database on revision 001, start PostgreSQL, source local.ps1 and run `.\.venv\Scripts\python -m alembic upgrade head` before starting the API. Revision 002 adds jobs and their versions.
+
+Sign in and open Account → Saved jobs. Enter a title (100 characters maximum) and description (6000 maximum). Save job creates version 1. Edit job opens the latest version. Save version keeps earlier text available through Previous version and Next version. Use job or Use saved version copies saved text into Job match. Unsaved edits stay out of that copy. Reload after a conflicting edit.
+
+Delete job removes every version. Each saved review keeps its own job text until you delete the review or account. Account deletion removes both libraries. Avoid sensitive job text on shared devices.
+
 ## Account controls
 Open Account to change your password. Enter the current password and a different password of 12-128 characters. Sign in again after the change. All existing sessions are revoked. Previously displayed content can remain in open tabs until refreshed.
 

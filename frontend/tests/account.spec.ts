@@ -26,9 +26,22 @@ test("create, save, review, delete", async ({ page }) => {
     created = registered.ok();
     expect(registered.status()).toBe(200);
     expect((await login)?.status()).toBe(200);
-    await page.getByText("New review").click({ timeout: 15000 });
-    await page.getByText("Job match").click();
-    await page.locator("textarea").fill("Required: Python, SQL");
+    await page.getByText("Saved jobs").click();
+    await page.getByLabel("Job title").fill("Engineer");
+    await page.getByLabel("Job description").fill("Required: Python, SQL");
+    await page.getByRole("button", { name: "Save job" }).click();
+    await page.getByText("Edit job").click();
+    await expect(page.getByLabel("Job title")).toHaveValue("Engineer");
+    await page.getByLabel("Job description").fill("Required: Rust");
+    await page.getByText("Save version").click();
+    await expect(page.getByText(/Version 2 ·/)).toBeVisible();
+    await page.getByText("Edit job").click();
+    await page.getByText("Previous version").click();
+    await expect(page.getByLabel("Job description")).toHaveValue(
+      "Required: Python, SQL",
+    );
+    await page.getByText("Use saved version").click();
+    await expect(page.locator("textarea")).toHaveValue("Required: Python, SQL");
     await page.getByLabel(/Save review/).check();
     await page
       .locator("input[type=file]")
@@ -64,6 +77,11 @@ test("create, save, review, delete", async ({ page }) => {
     await page.getByText("Reuse job description").first().click();
     await expect(page.locator("textarea")).toHaveValue("Required: Python, SQL");
     await page.getByText("Account", { exact: true }).click();
+    await page.getByText("Saved jobs").click();
+    page.once("dialog", (dialog) => dialog.accept());
+    await page.getByText("Delete job").click();
+    await expect(page.getByText("Edit job")).toHaveCount(0);
+    await page.getByRole("link", { name: /Account/ }).click();
     await page.getByText("Change password", { exact: true }).click();
     await page.getByLabel("Current password").fill(password);
     const replacement = randomUUID();

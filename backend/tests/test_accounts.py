@@ -45,6 +45,26 @@ def test_ownership():
         path = "/api/v1/history/" + str(item["id"])
         assert a.get(path + "/job").json() == {"job": "Python & SQL"}
         assert b.get(path + "/job").status_code == 404
+        jobs = "/api/v1/jobs"
+        draft = {"title": "Engineer", "job": "Python & SQL"}
+        assert TestClient(app).get(jobs).status_code == 401
+        assert a.post(jobs, json={**draft, "job": " "}).status_code == 422
+        created = a.post(jobs, json=draft).json()
+        url = f"{jobs}/{created['id']}"
+        assert a.get(jobs).json()[0]["version"] == 1
+        assert b.get(jobs).json() == []
+        update = {**draft, "version": 1, "job": "Rust" * 1500}
+        assert b.get(url).status_code == 404
+        assert b.post(url, json=update).status_code == 404
+        assert b.delete(url).status_code == 404
+        assert a.post(url, json=update).json()["version"] == 2
+        assert a.post(url, json=update).status_code == 409
+        assert a.get(url).json()["job"] == update["job"]
+        assert a.get(url + "?version=1").json()["job"] == draft["job"]
+        assert b.get(url + "?version=1").status_code == 404
+        assert a.delete(url).status_code == 200
+        assert a.get(url + "?version=1").status_code == 404
+        assert a.get(path + "/job").json() == {"job": draft["job"]}
         assert b.delete(path).status_code == 404
         other = TestClient(app)
         other.headers["X-SkillLens"] = "1"

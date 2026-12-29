@@ -48,6 +48,29 @@ def test_rate_limit(monkeypatch):
     assert post(b"", "invalid").status_code == 422
 
 
+def test_worker_timeout(monkeypatch):
+    import asyncio
+    from unittest.mock import Mock
+    from uuid import uuid4
+
+    from backend.app import progress
+
+    # Expire only the reader deadline, leaving the upload timer untouched.
+    timer = Mock(wraps=asyncio)
+    timer.timeout.side_effect = lambda seconds: asyncio.timeout(0)
+    monkeypatch.setattr(progress, "asyncio", timer)
+    token = str(uuid4())
+    response = client.post(
+        "/api/v1/analyze/docx",
+        content=Path("data/sample-resumes/marketing.docx").read_bytes(),
+        headers={"X-Progress-ID": token},
+    )
+    timer.timeout.assert_called_once_with(15)
+    assert response.status_code == 422
+    assert response.json() == {"detail": "Document took too long to read."}
+    assert not any(key[1] == token for key in progress.active)
+
+
 def test_match():
     raw = Path("data/sample-resumes/graduate.pdf").read_bytes()
 

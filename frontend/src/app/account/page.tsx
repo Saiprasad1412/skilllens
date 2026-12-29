@@ -92,6 +92,9 @@ export default function Account() {
                 <Link href="/" className="primary">
                   New review
                 </Link>
+                <Link className="link" href="/jobs">
+                  Saved jobs
+                </Link>
                 <button
                   onClick={() =>
                     act(async () => {
@@ -106,7 +109,7 @@ export default function Account() {
                   className="Critical"
                   onClick={() =>
                     confirm(
-                      "Permanently delete this account and all reviews?",
+                      "Permanently delete this account, saved jobs and all reviews?",
                     ) &&
                     act(async () => {
                       await request("me", "DELETE");
