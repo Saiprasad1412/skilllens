@@ -14,3 +14,5 @@ PostgreSQL accounts, saved reviews, comparison and deletion verified except comp
 Worker cancellation and cleanup verified with direct Windows interpreter launch. Capacity remains two per API process.
 
 Offline MiniLM feasibility probe passed for fixed phrases. Before integration validate WordPiece tokenization, input selection, competing OCR resource use, deterministic regression fixtures and scoring methodology. No dependency change.
+
+29 Dec 2026 - Rule set 1.5, reference ATS review: added normalized heading aliases, negative skill filtering, action-based practical evidence separate from skill mentions, specific required/preferred and practical-evidence advice, per-duty local MiniLM nearest-match hints and evidence in PDF/opt-in history. Independently authored; same underlying MiniLM family, no demonstrated replacement advantage, no external AI or paid API. 59 backend tests passed, final opt-in history/account tests passed again, three local Chromium guest journeys including local MiniLM passed, hosted startup checks, lint/typecheck and production build passed. Existing data and scores unchanged; hosted free tier still uses deterministic matching.

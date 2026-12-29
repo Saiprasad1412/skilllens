@@ -186,7 +186,7 @@ def test_language_evidence():
 
     result = review(text)
     assert result == review(text)
-    assert result["version"] == "1.4"
+    assert result["version"] == "1.5"
     assert "Semantic relevance" in result["excluded"]
     assert "Grammar" in review("Skills\nPython")["excluded"]
 
@@ -203,15 +203,23 @@ def test_language_evidence():
     assert "were" in bad["evidence"] and "the the" in bad["evidence"]
     assert evidence(text + "\nI recieved a report.")["Grammar"]["percent"] == 75
 
+
 @pytest.mark.parametrize(
     "heading",
-    ["TECHNICAL SKILLS & TOOLS", "Technical Skills and Tools", "Skills / Technologies",
-     "Technical Proficiencies", "Skill Set", "Technical Expertise"],
+    [
+        "TECHNICAL SKILLS & TOOLS",
+        "Technical Skills and Tools",
+        "Skills / Technologies",
+        "Technical Proficiencies",
+        "Skill Set",
+        "Technical Expertise",
+    ],
 )
 def test_recognized_skills_score_and_section_heading(heading):
     text = (
         "Summary\nFictional graduate with practical programming experience.\n"
-        + heading + "\nPython, SQL, React\n"
+        + heading
+        + "\nPython, SQL, React\n"
         "Projects\nBuilt reports for twenty users.\nEducation\nBachelor"
     )
     result = analyze(text, [])
@@ -241,7 +249,10 @@ def test_skills_outside_dedicated_section_and_alias_deduplication():
     assert score["percent"] == 33.33 and "1 distinct" in score["evidence"]
     none = analyze("Summary\nFictional learner building useful products.", [])
     assert not none["skills"]
-    assert next(row for row in none["categories"] if row["name"] == "Skills")["percent"] == 0
+    assert (
+        next(row for row in none["categories"] if row["name"] == "Skills")["percent"]
+        == 0
+    )
     header = analyze("Python SQL React\nSummary\nFictional learner.", [])
     assert not header["skills"]  # The identity/header exclusion remains intact.
 
@@ -277,6 +288,55 @@ def test_skills_heading_through_real_upload(kind):
     r = response.json()
     row = next(row for row in r["categories"] if row["name"] == "Skills")
     assert r["skills"] == ["Python", "React", "SQL"]
-    assert r["version"] == "1.4"
+    assert r["version"] == "1.5"
     assert row["percent"] == 100 and not row["action"]
     assert "Skills" in r["sections"]
+
+
+def test_action_skill_evidence_and_negations():
+    result = analyze(
+        "TECHNICAL PROFICIENCY | Python, SQL, Docker\n"
+        "PROJECT EXPERIENCE\nBuilt Python dashboards for clients without Docker.\n"
+        "SQL: familiarity only.\nNever used Kubernetes.\n"
+        "Education: Bachelor",
+        [],
+        "Required: Python, SQL, Kubernetes. Docker preferred.",
+    )
+    assert result["skills"] == ["Docker", "Python", "SQL"]
+    assert result["skillEvidence"] == {
+        "examples": {"Python": ["Projects"]},
+        "mentionedOnly": ["Docker", "SQL"],
+    }
+    assert result["required"] == ["Kubernetes"]
+    assert result["preferred"] == []
+    rows = {row["name"]: row for row in result["categories"]}
+    assert rows["Relevant work"]["percent"] == 25
+    assert "SQL" in rows["Relevant work"]["action"]
+    assert "Kubernetes" in rows["Skill match"]["action"]
+
+
+def test_claims_remain_distinct_from_proficiency():
+    result = analyze(
+        "Skills: Python, JavaScript, React\nProjects\nCurrently learning JavaScript.\nBuilt Python service for zero downtime.\nPython, JavaScript, React",
+        [],
+    )
+    assert result["skillEvidence"]["examples"] == {"Python": ["Projects"]}
+    assert result["skillEvidence"]["mentionedOnly"] == ["JavaScript", "React"]
+    assert (
+        next(x for x in result["categories"] if x["name"] == "Skills")["percent"] == 100
+    )
+
+
+def test_nonbreaking_heading_and_negated_requirement():
+    from backend.app.parser import sections
+    from backend.app.score import requirements
+
+    assert (
+        sections("Technical\u00a0proficiency\u2014Python, SQL")["Skills"]
+        == "Python, SQL"
+    )
+    assert requirements("Required: SQL. Docker not required. Preferred: React") == (
+        {"SQL"},
+        {"React"},
+    )
+    assert not analyze("Summary\nNo experience with Python.", [])["skills"]

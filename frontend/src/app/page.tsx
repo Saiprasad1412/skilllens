@@ -40,6 +40,10 @@ type Report = {
   version: string;
   score: number;
   dutyHint?: string;
+  skillEvidence?: {
+    examples: Record<string, string[]>;
+    mentionedOnly: string[];
+  };
   categories: Row[];
   skills: string[];
   matched: string[];
@@ -174,7 +178,26 @@ function Results({ r, reset }: { r: Report; reset: () => void }) {
             )}
             <Tags label="Recognized in resume" list={r.skills} />
             <Tags label="Detected sections" list={Object.keys(r.sections)} />
+            {r.skillEvidence && (
+              <>
+                <Tags
+                  label="Skills with work or project examples"
+                  list={Object.keys(r.skillEvidence.examples)}
+                />
+                <Tags
+                  label="Mentioned but no action example detected"
+                  list={r.skillEvidence.mentionedOnly}
+                />
+              </>
+            )}
           </div>
+          {r.skillEvidence && (
+            <p className="text-sm mt-3">
+              Examples are detected from wording in experience, projects or
+              achievements. They are not independent verification of your
+              skills.
+            </p>
+          )}
         </section>
         <section
           className="card improvements"
@@ -191,14 +214,16 @@ function Results({ r, reset }: { r: Report; reset: () => void }) {
             </div>
             <span className="improvements-count">
               {actions.length}{" "}
-              {actions.length === 1 ? "recommendation" : "recommendations"}
+              {actions.length === 1
+                ? "scored recommendation"
+                : "scored recommendations"}
             </span>
           </div>
           {!actions.length && (
             <div className="improvement-empty">
               <Check size={22} aria-hidden="true" />
               <div>
-                <h3>No improvements flagged</h3>
+                <h3>No scored deductions flagged</h3>
                 <p>
                   All active checks passed. Review your resume for accuracy
                   before applying.
@@ -223,11 +248,7 @@ function Results({ r, reset }: { r: Report; reset: () => void }) {
                 </div>
                 <div className="improvement-action">
                   <span>What to improve</span>
-                  <p>
-                    {c.name === "Skill match"
-                      ? "Review the missing skills in the Skills section above. Add only those you can demonstrate."
-                      : c.action}
-                  </p>
+                  <p>{c.action}</p>
                   {c.name === "Skill match" && r.required.length > 0 && (
                     <p>Missing required skills: {r.required.join(", ")}.</p>
                   )}
@@ -235,6 +256,19 @@ function Results({ r, reset }: { r: Report; reset: () => void }) {
               </article>
             ))}
           </div>
+          {r.skillEvidence && r.skillEvidence.mentionedOnly.length > 0 && (
+            <div className="improvement-evidence mt-4">
+              <h3>Strengthen your skill evidence</h3>
+              <p>
+                Pick relevant skills from{" "}
+                {r.skillEvidence.mentionedOnly.slice(0, 6).join(", ")}. If you
+                actually used them, describe the task, how you used the tool,
+                and the real result in Experience or Projects. Example
+                structure: Built [project] using [skill] to achieve [verified
+                result].
+              </p>
+            </div>
+          )}
           <p className="improvement-note">
             Only add accurate, verifiable skills and achievements. These
             suggestions are not hiring predictions.

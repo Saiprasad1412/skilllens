@@ -15,6 +15,10 @@ type Item = {
   findings: {
     score: number;
     version: string;
+    skillEvidence?: {
+      examples: Record<string, string[]>;
+      mentionedOnly: string[];
+    };
     categories: {
       name: string;
       percent: number;
@@ -411,6 +415,22 @@ function Account() {
                     </a>
                   )}
                   <p className="whitespace-pre-wrap break-words">{h.job}</p>
+                  {h.findings.skillEvidence && (
+                    <div className="my-4">
+                      <h3>Skill evidence</h3>
+                      <p>
+                        Action examples detected:{" "}
+                        {Object.keys(h.findings.skillEvidence.examples).join(
+                          ", ",
+                        ) || "None detected"}
+                      </p>
+                      <p>
+                        Mentioned only:{" "}
+                        {h.findings.skillEvidence.mentionedOnly.join(", ") ||
+                          "None detected"}
+                      </p>
+                    </div>
+                  )}
                   {h.findings.categories.map((c) => (
                     <article key={c.name}>
                       <b>

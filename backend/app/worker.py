@@ -51,6 +51,20 @@ def report(r):
                     + ": "
                     + ", ".join(r[k])
                 )
+        evidence = r.get("skillEvidence", {})
+        if evidence:
+            line("Practical skill evidence", 14)
+            line(
+                "Action examples detected: "
+                + (", ".join(evidence["examples"]) or "None detected")
+            )
+            line(
+                "Mentioned only: "
+                + (", ".join(evidence["mentionedOnly"]) or "None detected")
+            )
+            line(
+                "If you used a listed skill, show a real task, tool and verified result. Wording is not proof of proficiency."
+            )
         return base64.b64encode(doc.tobytes()).decode()
 
 

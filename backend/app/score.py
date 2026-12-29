@@ -25,6 +25,50 @@ def skills(text):
     }
 
 
+# Conservative, local extraction: a negated mention is not a claimed skill.
+# Split adversative clauses without breaking technology names such as Node.js.
+CLAUSE_BREAK = re.compile(
+    r"[\n;]|[.!?]\s+|\s+(?:but|however|although)\s+|\s+(?=without\b)", re.IGNORECASE
+)
+ACTION = re.compile(
+    r"\b(?:built|created|designed|developed|led|reduced|improved|implemented|managed|analy[sz]ed|automated|delivered|launched|increased|trained|deployed|optimi[sz]ed|tested|debugged|maintained|configured|integrated|wrote|produced|prepared|used|processed|migrated|monitored|evaluated|visuali[sz]ed|documented|coordinated|researched|supported|resolved|refactored|engineered|constructed|validated|modeled|modelled|presented|collected|cleaned|queried|implemented)\b",
+    re.IGNORECASE,
+)
+NEGATED_SKILL = re.compile(
+    r"\b(?:no (?:experience|knowledge|exposure|skills?)|never|not (?:used|worked|familiar|experienced|proficient|able|yet)|without|lack\w*|unable|cannot|neither|nor|failed to|except)\b|n['\u2019]t\b",
+    re.IGNORECASE,
+)
+LEARNING = re.compile(
+    r"\b(?:currently learning|learning to use|plan(?:ning)? to learn|interested in learning|want to learn|aspiring to learn|not yet|no experience|never used)\b",
+    re.IGNORECASE,
+)
+
+
+def clauses(value):
+    for part in CLAUSE_BREAK.split(value):
+        part = part.strip()
+        if part and not NEGATED_SKILL.search(part):
+            yield part
+
+
+def mentioned(value):
+    return set().union(*(skills(part) for part in clauses(value)))
+
+
+def evidence_by_skill(section_map):
+    found = {}
+    for section in ("Experience", "Projects", "Achievements"):
+        for part in clauses(section_map.get(section, "")):
+            if LEARNING.search(part) or not ACTION.search(part):
+                continue
+            words = set(re.findall(r"[a-z]{2,}", pattern.sub(" ", part).lower()))
+            if len(words) < 2:
+                continue
+            for skill in skills(part):
+                found.setdefault(skill, set()).add(section)
+    return {skill: sorted(locations) for skill, locations in sorted(found.items())}
+
+
 def requirements(jd):
     required, preferred = set(), set()
     target = required
@@ -38,6 +82,12 @@ def requirements(jd):
         jd,
         flags=re.IGNORECASE,
     ):
+        if re.search(
+            r"\b(?:not required|not necessary|no experience (?:with|in)|without)\b",
+            line,
+            re.IGNORECASE,
+        ):
+            continue
         if re.search(
             r"preferred|nice.to.have|bonus|optional|a plus", line, re.IGNORECASE
         ):
@@ -72,7 +122,10 @@ def analyze(text, warnings, jd="", notify=lambda stage: None):
     )
     body = "\n".join(v for k, v in s.items() if k != "Header")
     notify("skills")
-    have = skills(body)
+    have = mentioned(body)
+    skill_evidence = evidence_by_skill(s)
+    evidenced = set(skill_evidence) & have
+    listed_only = have - evidenced
     req, pref = requirements(jd)
     need = req | pref
     mode = "job" if jd.strip() else "general"
@@ -86,7 +139,7 @@ def analyze(text, warnings, jd="", notify=lambda stage: None):
                 {
                     "name": name,
                     "weight": weights[name],
-                    "percent": round(100 * ratio, 2),
+                    "percent": round(100 * max(0, min(1, ratio)), 2),
                     "evidence": why,
                     "action": fix if ratio < 1 else "",
                     "location": where,
@@ -122,17 +175,14 @@ def analyze(text, warnings, jd="", notify=lambda stage: None):
         "skills list and extracted text before editing.",
         "Recognized resume sections",
     )
-    verbs = re.findall(
-        r"\b(?:built|created|designed|developed|led|reduced|improved|implemented|managed|analyzed|automated|delivered|launched|increased|trained|deployed|optimized)\b",
-        work,
-        re.IGNORECASE,
-    )
+    positive_work = "\n".join(clauses(work))
+    verbs = ACTION.findall(positive_work)
     metric = re.search(
         r"\b\d+(?:\.\d+)?(?:%| (?:users|clients|teams|hours|days|customers|records|requests|seconds)\b)",
-        work,
+        positive_work,
         re.IGNORECASE,
     )
-    detail = len(set(re.findall(r"[a-z]{3,}", pattern.sub(" ", work).lower())))
+    detail = len(set(re.findall(r"[a-z]{3,}", pattern.sub(" ", positive_work).lower())))
     check(
         "Work samples",
         min(detail / 20, 1),
@@ -175,17 +225,38 @@ def analyze(text, warnings, jd="", notify=lambda stage: None):
             "Skill match",
             ratio,
             f"Required {len(req & have)}/{len(req)}, preferred {len(pref & have)}/{len(pref)}. Active groups weighted 3:1.",
-            "Review gaps below. Add only skills you can demonstrate.",
+            (
+                (
+                    "Required gap: " + ", ".join(sorted(req - have)[:8]) + ". "
+                    if req - have
+                    else ""
+                )
+                + (
+                    "Preferred gap: " + ", ".join(sorted(pref - have)[:8]) + ". "
+                    if pref - have
+                    else ""
+                )
+                + "Check the employer's wording. If you already have the skill, show a genuine example; otherwise practice it before adding it."
+            ),
             "Recognized sections",
         )
-        covered = skills(work) & need
+        covered = evidenced & need
         check(
             "Relevant work",
             len(covered) / len(need),
-            f"{len(covered)}/{len(need)} job skills in work examples. Unshown: "
+            f"{len(covered)}/{len(need)} job skills in positive action-based work examples. Unshown: "
             + ", ".join(sorted(need - covered))
             + duty_note(work, jd),
-            "Connect tools to concrete outcomes so readers can verify practical use.",
+            (
+                (
+                    "Show practical examples for "
+                    + ", ".join(sorted((have & need) - covered)[:8])
+                    + ". "
+                    if (have & need) - covered
+                    else ""
+                )
+                + "Use a real task, tool, and outcome. Do not invent experience or metrics."
+            ),
             "Experience, projects & achievements",
         )
     if degree(jd):
@@ -212,12 +283,16 @@ def analyze(text, warnings, jd="", notify=lambda stage: None):
             "Critical" if loss >= 15 else "Important" if loss >= 5 else "Optional"
         )
     return {
-        "version": "1.4",
+        "version": "1.5",
         "mode": mode,
         "score": round(sum(r["weight"] * r["percent"] for r in rows) / total),
         "categories": rows,
         "excluded": sorted(set(weights) - {r["name"] for r in rows}),
         "skills": sorted(have),
+        "skillEvidence": {
+            "examples": {skill: skill_evidence[skill] for skill in sorted(evidenced)},
+            "mentionedOnly": sorted(listed_only),
+        },
         "matched": sorted(have & need),
         "required": sorted(req - have),
         "preferred": sorted(pref - have),

@@ -53,6 +53,16 @@ for (const [ext, width] of [
     await expect(page.getByRole("heading", { name: "Next steps" })).toHaveCount(
       0,
     );
+    await expect(
+      page.getByRole("heading", {
+        name: "Skills with work or project examples",
+      }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("heading", {
+        name: "Mentioned but no action example detected",
+      }),
+    ).toBeVisible();
     const cards = page.locator(".improvement-item");
     if (await cards.count()) {
       await expect(cards.first()).toContainText("What we found");
@@ -75,7 +85,10 @@ for (const [ext, width] of [
     ).toBeVisible();
     if (ext === "docx")
       await expect(
-        page.locator("span.tag").filter({ hasText: /^React$/ }),
+        page
+          .locator("span.tag")
+          .filter({ hasText: /^React$/ })
+          .first(),
       ).toBeVisible();
     expect(
       await page.evaluate(

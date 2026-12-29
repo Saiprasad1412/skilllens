@@ -303,6 +303,7 @@ def save(request, result, job, document):
                 "mode",
                 "categories",
                 "skills",
+                "skillEvidence",
                 "matched",
                 "required",
                 "preferred",

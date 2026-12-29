@@ -3,6 +3,7 @@ import itertools
 import math
 import os
 import re
+import unicodedata
 from io import BytesIO
 from pathlib import Path
 from zipfile import ZipFile
@@ -21,10 +22,10 @@ HEADINGS = {
         r"skills|technical skills|core competencies|technologies|key skills|expertise"
         r"|(?:technical )?skills\s*(?:&|and|/)\s*(?:tools|competencies|technologies)"
         r"|(?:technical )?skill set|technical expertise|technical proficiencies"
-        r"|technical competencies|programming skills|programming languages|skills summary"
+        r"|technical competencies|programming skills|programming languages|skills summary|technical proficiency|technical proficiencies|tools and technologies|skills and tools|skills & technologies"
     ),
     "Experience": "experience|work history|employment history|work experience|professional experience|internships?|employment",
-    "Projects": "projects|personal projects|academic projects|selected projects",
+    "Projects": "projects|personal projects|academic projects|selected projects|technical projects|project experience|key projects",
     "Education": "education|academic background|qualifications|educational qualifications",
     "Certifications": "certifications?|licenses|courses",
     "Achievements": "achievements|awards|accomplishments",
@@ -161,11 +162,20 @@ def sections(text):
     group = "Header"
     result = {group: []}
     for line in text.splitlines():
-        line = line.strip(" \t•–-")
+        line = (
+            unicodedata.normalize("NFKC", line)
+            .replace("\u00ad", "")
+            .replace("\u200b", "")
+            .strip(" \t\u2022\u2013\u2014-")
+        )
         if not line:
             continue
         for key, names in HEADINGS.items():
-            m = re.fullmatch(rf"(?:{names})\s*(?::\s*(.*))?", line, re.IGNORECASE)
+            m = re.fullmatch(
+                rf"(?:{names})\s*(?:(?::|\||[\u2013\u2014])\s*(.*))?",
+                line,
+                re.IGNORECASE,
+            )
             if m:
                 group, line = key, m[1] or ""
                 break

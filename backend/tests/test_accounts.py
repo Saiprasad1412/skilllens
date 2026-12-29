@@ -42,6 +42,7 @@ def test_ownership():
         item = a.get("/api/v1/history").json()[0]
         assert item["version_id"] is None
         assert "text" not in item["findings"]
+        assert set(item["findings"]["skillEvidence"]) == {"examples", "mentionedOnly"}
         assert b.get("/api/v1/history").json() == []
         path = "/api/v1/history/" + str(item["id"])
         assert a.get(path + "/job").json() == {"job": "Python & SQL"}

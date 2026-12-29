@@ -109,3 +109,20 @@ def test_mixed(monkeypatch):
     assert "Lexical" in baseline["dutyHint"]
     for key in ("score", "version", "categories", "excluded"):
         assert result[key] == baseline[key]
+
+
+@local
+def test_multiple_duties_and_hard_negatives():
+    work = [
+        "developed python apis",
+        "managed financial budgets",
+        "automated data pipelines",
+    ]
+    jobs = ["build python apis", "manage financial budgets", "test software"]
+    v = sem.embed(work + jobs)
+    scores = v[: len(work)] @ v[len(work) :].T
+    assert scores[0, 0] > scores[1, 0]
+    assert scores[1, 1] > scores[0, 1]
+    hint = sem.compare(work, jobs)
+    assert hint.count("(Cosine ") == len(jobs)
+    assert all(f"Job '{j}'" in hint for j in jobs)

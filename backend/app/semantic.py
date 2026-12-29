@@ -197,10 +197,16 @@ def compare(work, job):
         raise ValueError("Invalid evidence")
     vectors = embed(work + job)
     scores = vectors[: len(work)] @ vectors[len(work) :].T
-    i, j = divmod(int(scores.argmax()), len(job))
+    pairs = []
+    for j, requested in enumerate(job):
+        i = int(scores[:, j].argmax())
+        pairs.append(
+            f"Job '{requested}' / closest work '{work[i]}' (Cosine {scores[i, j].clip(-1, 1):.2f})"
+        )
     return (
-        f"Semantic duty hint (unscored) - closest wording: work '{work[i]}' vs job '{job[j]}'. "
-        f"Cosine {scores[i, j].clip(-1, 1):.2f}. Similarity does not verify skills or experience."
+        "Semantic duty hint (unscored) - "
+        + "; ".join(pairs)
+        + ". Cosine reflects wording only, not proof of skills or experience."
     )
 
 
