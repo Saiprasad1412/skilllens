@@ -24,7 +24,17 @@ engine = (
         + key.read_text().strip()
         + "@127.0.0.1:55434/skilllens",
         hide_parameters=True,
-        connect_args={"connect_timeout": 3},
+        connect_args={"connect_timeout": 15 if hosted else 3},
+        **(
+            {
+                "pool_pre_ping": True,
+                "pool_timeout": 5,
+                "pool_size": 2,
+                "max_overflow": 0,
+            }
+            if hosted
+            else {}
+        ),
     )
     if (database is not None if hosted else key.exists())
     else None

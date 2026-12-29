@@ -1,4 +1,5 @@
 "use client";
+import { useAccounts } from "./capabilities";
 import Link from "next/link";
 import { useState, useRef, useEffect } from "react";
 import {
@@ -212,6 +213,7 @@ export default function Home() {
     [busy, status] = useState(""),
     [report, show] = useState<Report>(),
     [drag, hover] = useState(false);
+  const accounts = useAccounts();
   const [synthetic, markSample] = useState(false);
   const [signed, sign] = useState(false),
     [save, keep] = useState(false),
@@ -219,6 +221,7 @@ export default function Home() {
     [resume, nameResume] = useState(""),
     [names, setNames] = useState<string[]>([]);
   useEffect(() => {
+    if (!accounts) return;
     const query = new URLSearchParams(location.search);
     const review = query.get("review");
     const jobId = query.get("job");
@@ -262,7 +265,7 @@ export default function Home() {
           warn("Cannot load this saved job. Check your account and review.");
       });
     return () => controller.abort();
-  }, []);
+  }, [accounts]);
   const input = useRef<HTMLInputElement>(null);
   function choose(f?: File) {
     warn("");
@@ -366,7 +369,7 @@ export default function Home() {
               </a>
             </>
           )}
-          <Link href="/account">Account</Link>
+          {accounts && <Link href="/account">Account</Link>}
           <button aria-label="Toggle theme" onClick={() => theme(!dark)}>
             {dark ? <Sun /> : <Moon />}
           </button>

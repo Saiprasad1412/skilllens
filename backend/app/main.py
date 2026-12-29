@@ -77,10 +77,17 @@ async def guard(request, call_next):
         "origin", origin
     ) != origin:
         return JSONResponse({"detail": "Invalid origin"}, 403)
+    if hosted and request.method not in ("GET", "HEAD", "OPTIONS"):
+        if request.headers.getlist("origin") != [origin]:
+            return JSONResponse({"detail": "Invalid origin"}, 403)
+        if request.url.path.startswith("/api/v1/analyze/") and request.headers.get(
+            "X-SkillLens"
+        ) not in ("guest", "save"):
+            return JSONResponse({"detail": "Missing request header"}, 403)
     if hosted and request.method == "HEAD":
         return await call_next(request)
     if request.method not in ("GET", "OPTIONS"):
-        if "/analyze/" not in request.url.path:
+        if not request.url.path.startswith("/api/v1/analyze/"):
             if request.headers.get("X-SkillLens") != "1":
                 return JSONResponse({"detail": "Missing request header"}, 403)
             if request.method == "POST":
@@ -90,7 +97,19 @@ async def guard(request, call_next):
                     if re.fullmatch(r"/api/v1/jobs(?:/[0-9]+)?", request.url.path)
                     else 4096
                 )
-                if not size.isdigit() or len(size) > 5 or int(size) > maximum:
+                if (
+                    (
+                        hosted
+                        and (
+                            "transfer-encoding" in request.headers
+                            or len(request.headers.getlist("content-length")) != 1
+                        )
+                    )
+                    or not size.isascii()
+                    or not size.isdigit()
+                    or len(size) > 5
+                    or int(size) > maximum
+                ):
                     return JSONResponse({"detail": "Invalid body size"}, 413)
         now = time.monotonic()
         while calls and calls[0] < now - 60:
@@ -262,6 +281,10 @@ async def health():
 if hosted:
     from pathlib import Path
 
+    @app.get("/api/v1/capabilities")
+    async def capabilities():
+        return {"accounts": database is not None}
+
     account_slot = asyncio.Semaphore(1)
 
     @app.middleware("http")
@@ -269,8 +292,10 @@ if hosted:
         path = request.url.path
         if request.headers.getlist("host") != hosts:
             response = JSONResponse({"detail": "Invalid host"}, 400)
-        elif path.startswith("/api/") and not path.startswith(
-            ("/api/v1/analyze/", "/api/v1/progress/")
+        elif (
+            path.startswith("/api/")
+            and path != "/api/v1/capabilities"
+            and not path.startswith(("/api/v1/analyze/", "/api/v1/progress/"))
         ):
             if database is None:
                 response = JSONResponse(

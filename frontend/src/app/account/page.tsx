@@ -1,4 +1,5 @@
 "use client";
+import { AccountRequired } from "../capabilities";
 import { useEffectEvent, useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import Link from "next/link";
@@ -42,7 +43,14 @@ async function request(
   if (!res.ok) throw Error(data.detail);
   return data;
 }
-export default function Account() {
+export default function AccountPage() {
+  return (
+    <AccountRequired>
+      <Account />
+    </AccountRequired>
+  );
+}
+function Account() {
   const { register, handleSubmit, reset } = useForm<Login>();
   const [signup, setSignup] = useState(false),
     [email, user] = useState(""),
@@ -434,7 +442,11 @@ export default function Account() {
             )}
           >
             <h2>{signup ? "Create account" : "Sign in"}</h2>
-            <p>Save and compare reviews on this computer.</p>
+            <p>
+              {process.env.NEXT_PUBLIC_HOSTED === "1"
+                ? "Save and compare reviews in your account."
+                : "Save and compare reviews on this computer."}
+            </p>
             <label>
               Email
               <input

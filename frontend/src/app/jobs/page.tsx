@@ -1,4 +1,5 @@
 "use client";
+import { AccountRequired } from "../capabilities";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
@@ -27,7 +28,14 @@ async function request(path = "", method = "GET", body?: Draft) {
   return result;
 }
 
-export default function Jobs() {
+export default function JobsPage() {
+  return (
+    <AccountRequired>
+      <Jobs />
+    </AccountRequired>
+  );
+}
+function Jobs() {
   const [rows, setRows] = useState<Summary[]>([]);
   const [draft, setDraft] = useState<Draft>(blank);
   const [busy, setBusy] = useState(true);

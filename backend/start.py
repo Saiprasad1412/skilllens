@@ -6,7 +6,31 @@ import uvicorn
 from alembic import command
 from alembic.config import Config
 from alembic.script import ScriptDirectory
-from sqlalchemy import inspect, text
+from sqlalchemy import text
+
+
+def check_schema(engine):
+    config = Config("alembic.ini")
+    head = ScriptDirectory.from_config(config).get_current_head()
+    with engine.begin() as conn:
+        relations = set(
+            conn.execute(
+                text("""
+            select n.nspname, c.relname from pg_class c
+            join pg_namespace n on n.oid=c.relnamespace
+            where n.nspname !~ '^pg_' and n.nspname <> 'information_schema'
+        """)
+            )
+        )
+        if not relations and os.getenv("SKILLLENS_INIT_EMPTY_DB") == "1":
+            config.attributes["connection"] = conn
+            command.upgrade(config, "head")
+        elif ("public", "alembic_version") not in relations:
+            raise RuntimeError("Expected a fresh, explicitly enabled database")
+        if conn.execute(
+            text("select version_num from public.alembic_version")
+        ).scalars().all() != [head]:
+            raise RuntimeError("Unexpected database revision")
 
 
 def start():
@@ -15,21 +39,12 @@ def start():
     from backend.app.accounts import engine
 
     if engine is not None:
-        config = Config("alembic.ini")
-        tables = inspect(engine).get_table_names()
-        if not tables and os.getenv("SKILLLENS_INIT_EMPTY_DB") == "1":
-            command.upgrade(config, "head")
-        elif "alembic_version" in tables:
-            with engine.connect() as conn:
-                if (
-                    conn.execute(
-                        text("select version_num from alembic_version")
-                    ).scalar_one()
-                    != ScriptDirectory.from_config(config).get_current_head()
-                ):
-                    raise RuntimeError("Unexpected database revision")
-        else:
-            raise RuntimeError("Expected a fresh, explicitly enabled database")
+        try:
+            check_schema(engine)
+        except Exception:  # noqa: BLE001 - suppress driver and migration details in hosted logs
+            raise RuntimeError(
+                "Database startup failed. Check connectivity, initialization and revision."
+            ) from None
     uvicorn.run(
         "backend.app.main:app",
         host="0.0.0.0",

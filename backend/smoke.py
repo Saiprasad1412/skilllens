@@ -14,6 +14,7 @@ def smoke():
     client = TestClient(app, base_url=origin if hosted else "http://testserver")
     if hosted:
         assert engine is None
+        assert client.get("/api/v1/capabilities").json() == {"accounts": False}
         for path in ["/", "/privacy", "/jobs", "/graduate.pdf", "/healthz"]:
             r = client.get(path)
             print(path, r.status_code)
@@ -24,7 +25,11 @@ def smoke():
         assert client.get("/.local/appkey").status_code == 404
         assert client.post("/api/v1/register").status_code == 503
     sample = Path("frontend/public/graduate.pdf").read_bytes()
-    pdf = client.post("/api/v1/analyze/pdf", content=sample, headers={"origin": origin})
+    pdf = client.post(
+        "/api/v1/analyze/pdf",
+        content=sample,
+        headers={"origin": origin, "X-SkillLens": "guest"},
+    )
     assert pdf.status_code == 200 and pdf.json()["pdf"], pdf.status_code
     doc = Document()
     doc.add_paragraph(
