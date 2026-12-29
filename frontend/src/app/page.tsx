@@ -149,8 +149,9 @@ function Results({ r, reset }: { r: Report; reset: () => void }) {
             <summary>How scoring works</summary>Version {r.version} averages
             percentages by active weight, rounded to the nearest point. Excluded
             (unavailable or inapplicable): {r.excluded.join(", ")}. Only
-            recognized sections count toward skills. Repeated aliases count
-            once.
+            recognized resume sections count toward skills. The Skills score
+            uses the same distinct skills shown in the report; section presence
+            is checked separately in Completeness. Repeated aliases count once.
             {r.categories.map((c) => (
               <p key={c.name}>
                 <b>

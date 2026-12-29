@@ -112,13 +112,15 @@ def analyze(text, warnings, jd="", notify=lambda stage: None):
         "Add clearly labeled sections to make evidence easy to locate.",
         "Section headings",
     )
-    listed = skills(s.get("Skills", ""))
+    # Use the same distinct recognized skills shown in the report. Whether a
+    # dedicated section was detected is already checked under Completeness.
     check(
         "Skills",
-        min(len(listed), 3) / 3,
-        f"{len(listed)} distinct recognized skills listed (target 3).",
-        "List relevant tools you actually use so readers can find them.",
-        "Skills",
+        min(len(have), 3) / 3,
+        f"{len(have)} distinct recognized skills detected across resume sections (target 3).",
+        "If relevant, add other tools you can demonstrate. Review the recognized "
+        "skills list and extracted text before editing.",
+        "Recognized resume sections",
     )
     verbs = re.findall(
         r"\b(?:built|created|designed|developed|led|reduced|improved|implemented|managed|analyzed|automated|delivered|launched|increased|trained|deployed|optimized)\b",
@@ -210,7 +212,7 @@ def analyze(text, warnings, jd="", notify=lambda stage: None):
             "Critical" if loss >= 15 else "Important" if loss >= 5 else "Optional"
         )
     return {
-        "version": "1.3",
+        "version": "1.4",
         "mode": mode,
         "score": round(sum(r["weight"] * r["percent"] for r in rows) / total),
         "categories": rows,

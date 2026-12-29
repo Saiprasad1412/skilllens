@@ -17,7 +17,12 @@ class Invalid(ValueError):
 
 HEADINGS = {
     "Summary": "summary|profile|objective|professional summary|about me|career objective",
-    "Skills": "skills|technical skills|core competencies|technologies|key skills|expertise",
+    "Skills": (
+        r"skills|technical skills|core competencies|technologies|key skills|expertise"
+        r"|(?:technical )?skills\s*(?:&|and|/)\s*(?:tools|competencies|technologies)"
+        r"|(?:technical )?skill set|technical expertise|technical proficiencies"
+        r"|technical competencies|programming skills|programming languages|skills summary"
+    ),
     "Experience": "experience|work history|employment history|work experience|professional experience|internships?|employment",
     "Projects": "projects|personal projects|academic projects|selected projects",
     "Education": "education|academic background|qualifications|educational qualifications",

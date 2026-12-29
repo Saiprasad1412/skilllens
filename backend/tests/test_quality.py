@@ -186,7 +186,7 @@ def test_language_evidence():
 
     result = review(text)
     assert result == review(text)
-    assert result["version"] == "1.3"
+    assert result["version"] == "1.4"
     assert "Semantic relevance" in result["excluded"]
     assert "Grammar" in review("Skills\nPython")["excluded"]
 
@@ -202,3 +202,81 @@ def test_language_evidence():
     assert bad["percent"] == 50
     assert "were" in bad["evidence"] and "the the" in bad["evidence"]
     assert evidence(text + "\nI recieved a report.")["Grammar"]["percent"] == 75
+
+@pytest.mark.parametrize(
+    "heading",
+    ["TECHNICAL SKILLS & TOOLS", "Technical Skills and Tools", "Skills / Technologies",
+     "Technical Proficiencies", "Skill Set", "Technical Expertise"],
+)
+def test_recognized_skills_score_and_section_heading(heading):
+    text = (
+        "Summary\nFictional graduate with practical programming experience.\n"
+        + heading + "\nPython, SQL, React\n"
+        "Projects\nBuilt reports for twenty users.\nEducation\nBachelor"
+    )
+    result = analyze(text, [])
+    rows = {row["name"]: row for row in result["categories"]}
+    assert result["skills"] == ["Python", "React", "SQL"]
+    assert "Skills" in result["sections"]
+    assert rows["Skills"]["percent"] == rows["Completeness"]["percent"] == 100
+    assert not rows["Skills"]["action"]
+    assert "3 distinct recognized skills detected" in rows["Skills"]["evidence"]
+
+
+def test_skills_outside_dedicated_section_and_alias_deduplication():
+    text = (
+        "Summary\nGraduate familiar with Python and SQL.\n"
+        "Projects\nBuilt React dashboards for twenty users.\nEducation\nBachelor"
+    )
+    result = analyze(text, [])
+    rows = {row["name"]: row for row in result["categories"]}
+    assert len(result["skills"]) == 3
+    assert "Skills" not in result["sections"]
+    assert rows["Skills"]["percent"] == 100 and not rows["Skills"]["action"]
+    assert rows["Completeness"]["percent"] == 66.67
+    assert "Missing: Skills" in rows["Completeness"]["evidence"]
+    one = analyze("Summary\nJS, JavaScript, JS", [])
+    assert one["skills"] == ["JavaScript"]
+    score = next(row for row in one["categories"] if row["name"] == "Skills")
+    assert score["percent"] == 33.33 and "1 distinct" in score["evidence"]
+    none = analyze("Summary\nFictional learner building useful products.", [])
+    assert not none["skills"]
+    assert next(row for row in none["categories"] if row["name"] == "Skills")["percent"] == 0
+    header = analyze("Python SQL React\nSummary\nFictional learner.", [])
+    assert not header["skills"]  # The identity/header exclusion remains intact.
+
+
+@pytest.mark.parametrize("kind", ["pdf", "docx"])
+def test_skills_heading_through_real_upload(kind):
+    lines = [
+        "Fictional Graduate",
+        "Summary",
+        "A learner with practical programming experience building useful applications.",
+        "TECHNICAL SKILLS & TOOLS",
+        "Python, SQL, React",
+        "Projects",
+        "Built reports for twenty users using Python and tested results.",
+        "Education",
+        "Bachelor of Science",
+    ]
+    if kind == "pdf":
+        with pymupdf.open() as doc:
+            page = doc.new_page()
+            for i, line in enumerate(lines):
+                page.insert_text((50, 60 + 22 * i), line, fontsize=12)
+            payload = doc.tobytes()
+    else:
+        doc = Document()
+        for line in lines:
+            doc.add_paragraph(line)
+        buffer = BytesIO()
+        doc.save(buffer)
+        payload = buffer.getvalue()
+    response = post(payload, kind)
+    assert response.status_code == 200, response.text[:300]
+    r = response.json()
+    row = next(row for row in r["categories"] if row["name"] == "Skills")
+    assert r["skills"] == ["Python", "React", "SQL"]
+    assert r["version"] == "1.4"
+    assert row["percent"] == 100 and not row["action"]
+    assert "Skills" in r["sections"]
