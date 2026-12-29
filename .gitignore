@@ -12,3 +12,4 @@ __pycache__/
 *.log
 *.db
 test-results/
+LocalLow/
