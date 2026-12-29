@@ -1,6 +1,8 @@
 from alembic import op
-revision="001"
-down_revision=None
+
+revision = "001"
+down_revision = None
+
 
 def upgrade():
     op.execute("""
@@ -27,6 +29,6 @@ def upgrade():
     create index analyses_owner on analyses(owner_id,id desc);
     """)
 
+
 def downgrade():
     op.execute("drop table analyses,sessions,users")
-

@@ -1,0 +1,7 @@
+# Current limits
+- English heuristics. Header and section extraction can miss unconventional headings, tables, headers/footers, columns and complex layouts. Possible names, titles and dates are hints. Location and specialization lack dedicated fields. Image-only inputs need a text export. Mixed scans can omit pages. Short documents may be rejected.
+- No OCR, spell/grammar model, spaCy model, sentence embeddings, semantic or responsibility matching, external AI, or Ollama. Coaching uses templates. The dashboard shows one combined analysis state without per-stage telemetry. The PDF uses basic Latin fonts.
+- History stores immutable JSON findings and job text. No source resume library, full version management, independent jobs library, password reset, email verification, OAuth or editable profiles. Local DB data and credentials depend on Windows filesystem permissions. Cookie uses HTTP in loopback development. No protection against hostile local processes. Memory/time caps do not form a full OS sandbox.
+- Installed Edge and Chrome rejected Playwright DevTools. Tests use the project-local Chromium headless shell. npm warned about a transitive ESLint dependency requiring a newer Node patch. Starlette warns about its httpx test adapter.
+- No public deployment or security certification. Docker files are unexecuted. No automated cloud CI. No broad device, screen-reader or adversarial corpus validation.
+

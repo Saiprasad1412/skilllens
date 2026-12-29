@@ -1,0 +1,16 @@
+# Optional guest-only packaging. No host data or credentials are mounted.
+services:
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    ports: ["127.0.0.1:${API_PORT:-8100}:8100"]
+    mem_limit: 2g
+    read_only: true
+    tmpfs: [/tmp]
+  web:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    ports: ["127.0.0.1:${WEB_PORT:-3200}:3200"]
+

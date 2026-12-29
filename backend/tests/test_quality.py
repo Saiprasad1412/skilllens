@@ -1,0 +1,116 @@
+from io import BytesIO
+
+import pymupdf
+import pytest
+from docx import Document
+
+from backend.app.details import details
+from backend.app.parser import Invalid, extract
+from backend.app.score import analyze, skills
+from backend.tests.test_core import post
+
+
+def test_distinct():
+    assert skills("Java C React") == {"Java", "C", "React"}
+    assert skills("React Native, React.js, C++, JavaScript") == {
+        "React Native",
+        "React",
+        "C++",
+        "JavaScript",
+    }
+    assert skills("NLP AI ML JS Postgres Node") == skills(
+        "Natural language processing artificial intelligence machine learning javascript PostgreSQL Node.js"
+    )
+
+
+def test_checks():
+    text = "Skills: SQL, Python, React\nInternships\nBuilt SQL reports for 25 users\nEducation\nBachelor"
+    base = analyze(text, [])
+
+    def values(t, j=""):
+        return {c["name"]: c["percent"] for c in analyze(t, [], j)["categories"]}
+
+    rows = values(text)
+    assert (
+        rows["Impact"]
+        == rows["Skills"]
+        == rows["Readability"]
+        == rows["Completeness"]
+        == 100
+    )
+    assert (
+        rows["Contact"] == 0
+        and values("a@example.test 2025550111\n" + text)["Contact"] == 100
+    )
+    assert values("Summary\nOnly a profile here")["Completeness"] == 0
+    job = values(text, "Required: SQL, Bachelor\nPreferred: Docker")
+    assert (
+        job["Education"] == 100
+        and job["Skill match"] == 75
+        and job["Relevant work"] == 50
+    )
+    assert "Grammar" in base["excluded"]
+    assert values("Projects\nPython SQL React " * 5)["Work samples"] == 0
+    assert values("Projects\nPython SQL React", "SQL")["Relevant work"] == 0
+    assert details(base["sections"], text)["Degree line"] == "Bachelor"
+
+
+def test_columns_and_password():
+    doc = pymupdf.open()
+    p = doc.new_page()
+    for x in (30, 300):
+        p.insert_text((x, 80), "Built clear reports in Python for ten clients")
+    assert extract(doc.tobytes(), "pdf")[1]
+    with pytest.raises(Invalid):
+        extract(
+            doc.tobytes(
+                encryption=pymupdf.PDF_ENCRYPT_AES_256, owner_pw="owner", user_pw="test"
+            ),
+            "pdf",
+        )
+
+
+def test_table():
+    d = Document()
+    d.add_table(rows=1, cols=1).cell(
+        0, 0
+    ).text = "Built clear reports in Python for ten clients to track their daily sales figures"
+    b = BytesIO()
+    d.save(b)
+    assert extract(b.getvalue(), "docx")[1]
+
+
+def test_limits():
+    assert post(b"x" * 10485761).status_code == 413
+
+
+def test_inline_requirements():
+    from backend.app.score import requirements
+
+    for job in [
+        "Required: SQL, Python Preferred: Docker",
+        "SQL and Python required, Docker preferred",
+    ]:
+        assert requirements(job) == ({"SQL", "Python"}, {"Docker"})
+
+
+def test_origin_and_csrf():
+    from backend.tests.test_core import client
+
+    assert client.post("/api/v1/register", json={}).status_code == 403
+    assert (
+        client.post(
+            "/api/v1/analyze/pdf", headers={"origin": "https://example.test"}
+        ).status_code
+        == 403
+    )
+
+
+def test_image_only():
+    doc = pymupdf.open()
+    p = doc.new_page()
+    pix = pymupdf.Pixmap(pymupdf.csRGB, pymupdf.IRect(0, 0, 100, 100), False)
+    pix.clear_with(180)
+    p.insert_image(p.rect, pixmap=pix)
+    with pytest.raises(Invalid, match="OCR"):
+        extract(doc.tobytes(), "pdf")

@@ -1,90 +1,122 @@
-import asyncio, json, sys, time
+import asyncio
+import json
+import sys
+import time
 from collections import deque
 from typing import Literal
-from fastapi import FastAPI, Request, HTTPException, Header
+
+from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from sqlalchemy.exc import SQLAlchemyError
+from starlette.concurrency import run_in_threadpool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-app = FastAPI(title="SkillLens")
-from .accounts import router, save, run_in_threadpool, SQLAlchemyError
-from fastapi.responses import JSONResponse
-from fastapi.exceptions import RequestValidationError
+from .accounts import router, save
+
+app = FastAPI(title="SkillLens", docs_url=None, redoc_url=None)
+
 app.include_router(router)
+
 
 @app.exception_handler(SQLAlchemyError)
 async def database_error(request, exc):
-    return JSONResponse({"detail":"Database unavailable."},503)
+    return JSONResponse({"detail": "Database unavailable."}, 503)
+
 
 @app.exception_handler(RequestValidationError)
 async def invalid_input(request, exc):
-    return JSONResponse({"detail":"Invalid input. Check email and password (12–128 characters)."},422)
+    return JSONResponse(
+        {"detail": "Invalid input. Check email and password (12–128 characters)."}, 422
+    )
+
 
 origin = "http://127.0.0.1:3200"
-app.add_middleware(CORSMiddleware,allow_origins=[origin],allow_credentials=True,
-                   allow_methods=["GET","POST","DELETE"],allow_headers=["X-Job-Bytes","X-SkillLens","Content-Type"])
-app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1","testserver"])
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[origin],
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "DELETE"],
+    allow_headers=["X-Job-Bytes", "X-SkillLens", "Content-Type"],
+)
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "testserver"])
 slots = asyncio.Semaphore(2)
 calls = deque()
-LIMIT = 10*1024**2
+LIMIT = 10 * 1024**2
+
 
 @app.middleware("http")
 async def guard(request, call_next):
-    from fastapi.responses import JSONResponse
-    if request.headers.get("origin",origin)!=origin:
-        return JSONResponse({"detail":"Invalid origin"},403)
-    if request.method not in ("GET","OPTIONS"):
+
+    if request.method != "OPTIONS" and request.headers.get("origin", origin) != origin:
+        return JSONResponse({"detail": "Invalid origin"}, 403)
+    if request.method not in ("GET", "OPTIONS"):
         if "/analyze/" not in request.url.path:
-            if request.headers.get("X-SkillLens")!="1":
-                return JSONResponse({"detail":"Missing request header"},403)
-            if request.method=="POST":
-                size=request.headers.get("content-length","")
-                if not size.isdigit() or len(size)>5 or int(size)>4096:
-                    return JSONResponse({"detail":"Invalid body size"},413)
+            if request.headers.get("X-SkillLens") != "1":
+                return JSONResponse({"detail": "Missing request header"}, 403)
+            if request.method == "POST":
+                size = request.headers.get("content-length", "")
+                if not size.isdigit() or len(size) > 5 or int(size) > 4096:
+                    return JSONResponse({"detail": "Invalid body size"}, 413)
         now = time.monotonic()
-        while calls and calls[0]<now-60:
+        while calls and calls[0] < now - 60:
             calls.popleft()
-        if len(calls)>=30:
-            return JSONResponse({"detail":"Try again in one minute."},429)
+        if len(calls) >= 30:
+            return JSONResponse({"detail": "Try again in one minute."}, 429)
         calls.append(now)
     response = await call_next(request)
-    response.headers["Cache-Control"]="no-store"
+    response.headers["Cache-Control"] = "no-store"
     return response
 
+
 @app.post("/api/v1/analyze/{kind}")
-async def analyze(request: Request, kind: Literal["pdf","docx"], x_job_bytes:int=Header(0,ge=0,le=24000)):
+async def analyze(
+    request: Request,
+    kind: Literal["pdf", "docx"],
+    x_job_bytes: int = Header(0, ge=0, le=24000),
+):
     """Raw UTF-8 job description followed by document bytes. X-Job-Bytes specifies prefix size."""
     if slots.locked():
-        raise HTTPException(429,"Busy. Retry shortly.")
+        raise HTTPException(429, "Busy. Retry shortly.")
     async with slots:
         data = bytearray()
         try:
             async with asyncio.timeout(15):
                 async for chunk in request.stream():
-                    if len(data)+len(chunk)>LIMIT+x_job_bytes:
-                        raise HTTPException(413,"Maximum upload is 10 MB.")
+                    if len(data) + len(chunk) > LIMIT + x_job_bytes:
+                        raise HTTPException(413, "Maximum upload is 10 MB.")
                     data.extend(chunk)
         except TimeoutError:
-            raise HTTPException(408,"Upload timed out.")
-        if len(data)<=x_job_bytes:
-            raise HTTPException(422,"Empty file.")
-        proc = await asyncio.create_subprocess_exec(sys.executable,"-m","backend.app.worker",kind,str(x_job_bytes),
-            stdin=asyncio.subprocess.PIPE,stdout= asyncio.subprocess.PIPE,stderr=asyncio.subprocess.DEVNULL)
+            raise HTTPException(408, "Upload timed out.")
+        if len(data) <= x_job_bytes:
+            raise HTTPException(422, "Empty file.")
+        proc = await asyncio.create_subprocess_exec(
+            sys.executable,
+            "-m",
+            "backend.app.worker",
+            kind,
+            str(x_job_bytes),
+            stdin=asyncio.subprocess.PIPE,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.DEVNULL,
+        )
         try:
-            output,_ = await asyncio.wait_for(proc.communicate(bytes(data)),15)
+            output, _ = await asyncio.wait_for(proc.communicate(bytes(data)), 15)
         except TimeoutError:
-            raise HTTPException(422,"Document took too long to read.")
+            raise HTTPException(422, "Document took too long to read.")
         finally:
             if proc.returncode is None:
                 proc.kill()
                 await proc.wait()
         try:
-            result=json.loads(output.splitlines()[-1])
-        except (ValueError,IndexError):
-            raise HTTPException(422,"Unable to process file.")
+            result = json.loads(output.splitlines()[-1])
+        except (ValueError, IndexError):
+            raise HTTPException(422, "Unable to process file.")
         if "error" in result:
-            raise HTTPException(422,result["error"])
-        if request.headers.get("X-SkillLens")=="save":
-            await run_in_threadpool(save,request,result,bytes(data[:x_job_bytes]).decode())
+            raise HTTPException(422, result["error"])
+        if request.headers.get("X-SkillLens") == "save":
+            await run_in_threadpool(
+                save, request, result, bytes(data[:x_job_bytes]).decode()
+            )
         return result
-
-
