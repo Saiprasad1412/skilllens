@@ -69,3 +69,9 @@ curl.exe -fsSL https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/mai
 ~~~
 
 The worker checks SHA-256 against ENGLISH in backend/app/parser.py. Review any upstream changes before updating the pin. No automatic downloads. Blank pages or image pages with insufficient text trigger full-page OCR at 150 dpi. Limits are three OCR pages per PDF, 3 million rendered pixels and 3500 pixels per side per page within the 768 MiB worker and 15 second timeout. Each OCR page needs at least 12 English word matches and at most 2% replacement characters. This can miss recognition errors. Inspect the preview and prefer text exports for sparse pages.
+
+## Synthetic password recovery
+
+With PostgreSQL running, source local.ps1 and run `.\.venv\Scripts\python -m alembic upgrade head` for revision 004. In the API terminal explicitly source `. .\recovery-dev.ps1` before the usual uvicorn command to enable recovery. Use the same setup in the Playwright terminal to include the recovery test. A fresh shell with local.ps1 alone leaves it off.
+
+Use Forgot password on /account for an @example.test account. The private .local/recovery mailbox contains a file named by SHA-256 of the lowercase email (UTF-8). Open the newest matching file privately, paste its contents into the masked code field within ten minutes and delete the file. Avoid shared clipboard history and recordings. No mail is sent. Old messages can remain on disk until removed or replaced, even after expiry. Only use on a trusted single-user workstation.

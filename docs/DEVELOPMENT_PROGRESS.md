@@ -8,3 +8,5 @@ PostgreSQL accounts, saved reviews, comparison and deletion verified except comp
 29 Dec 2026. Revision 002 adds an independent owner-scoped job library with version history, optimistic edit checks and reuse. Saved analysis snapshots remain separate.
 
 29 Dec 2026. Local revision 003 checkpoint from c9b3c21. Added searchable paginated reviews, editable labels, optional named file version tracking, display name and privacy controls. Verified migration with a synthetic revision 002 review and removed its exact account. See TEST_RESULTS and NEXT_STEPS for scope and gaps.
+
+29 Dec 2026. Revision 004 applied on the existing cluster. Explicit synthetic password recovery verified via PostgreSQL and Chromium.

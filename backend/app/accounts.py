@@ -121,7 +121,7 @@ def change_password(data: PasswordChange, request: Request, response: Response):
         if data.current_password == data.new_password:
             raise HTTPException(422, "Choose a different password.")
         c.execute(
-            text("update users set password_hash=:pw where id=:u"),
+            text("update users set password_hash=:pw,reset_digest=null,reset_until=null where id=:u"),
             {**params, "pw": hasher.hash(data.new_password)},
         )
         c.execute(text("delete from sessions where owner_id=:u"), params)

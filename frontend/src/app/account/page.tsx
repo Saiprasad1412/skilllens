@@ -451,9 +451,13 @@ export default function Account() {
               />
             </label>
             <small>
-              12–128 characters. Use a unique password. No email recovery is
-              configured.
+              12–128 characters. Use a unique password. No email is sent.
             </small>
+            {!signup && (
+              <Link className="link block mt-3" href="/forgot-password">
+                Forgot password?
+              </Link>
+            )}
             <button className="primary w-full my-5">
               {signup ? "Register" : "Sign in"}
             </button>

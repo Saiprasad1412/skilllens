@@ -17,10 +17,12 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from .accounts import router, save, session
 from .jobs import router as jobs_router
 from .progress import active, labels, process
+from .recovery import router as recovery_router
 
 app = FastAPI(title="SkillLens", docs_url=None, redoc_url=None)
 
 app.include_router(router)
+app.include_router(recovery_router)
 app.include_router(jobs_router)
 
 

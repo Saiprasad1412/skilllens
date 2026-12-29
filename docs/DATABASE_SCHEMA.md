@@ -2,3 +2,5 @@ Dedicated PostgreSQL 17 cluster under .local/db, 127.0.0.1:55434 only. postgres.
 Revision 002 adds jobs (owner, creation time, current version) and job_versions (job id, version, title, text, update time). Edits lock the owner row in jobs and append a revision in one transaction. Deletion cascades from user to jobs to versions. Analyses retain independent snapshots.
 
 Revision 003 adds users.display_name, resumes unique by owner and trimmed name, and resume_versions with per-resume unique numbers and keyed file fingerprints. The fingerprint uses the local application secret with owner and series IDs plus file bytes excluding job text. Changing the secret breaks deduplication. Upserting the series serializes numbering. Composite foreign keys enforce owner consistency. Forgetting a series cascades to its versions and nulls analyses.version_id. Existing reviews start unlinked. No backfill or rescoring.
+
+004 adds nullable users.reset_digest (unique SHA-256 hex) and reset_until. Reissue replaces both. Reset locks the user, changes Argon2 hash, clears both fields and deletes sessions transactionally. Normal password changes invalidate pending recovery too.
