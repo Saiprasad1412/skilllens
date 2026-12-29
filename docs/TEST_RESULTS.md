@@ -21,3 +21,14 @@ Rule set 1.3, 29 Dec 2026. Backend 33 passed including image-only PDF through th
 29 Dec 2026. Offline probe with installed ONNX Runtime 1.32.0 and official 23 MB quantized MiniLM under constrain() produced three 384-dimensional vectors in 1.141s including runtime imports, verification and inference. Cosine for write computer software vs develop computer programs 0.7352 and vs cook fresh food 0.0920. No full-document, combined OCR, peak memory or quality benchmark.
 
 29 Dec 2026 MiniLM. Backend 46 passed in 45.89 s with one Starlette TestClient deprecation. Mixed text/scanned PDF plus JD returned cosine 0.65 in 2.28 s and identical categories, version and score with inference disabled. Twelve synthetic inputs under the worker cap took 0.797 s wall and 0.672 s CPU including imports. Write software vs develop computer programs measured 0.597, vs manage budgets 0.208. Smoke tests only. No peak memory measurement or calibration. Production build, changed-file lint and all five Chromium tests passed in the local setup with recovery enabled for testing. Final loopback preview with development recovery off returned HTTP 200 and graduate DOCX cosine 0.89.
+
+## Local acceptance · 29 December 2026 · baseline b847b66
+
+Section 18 of REQUIREMENTS.md was checked with synthetic data on the existing database.
+
+- 1–9. Backend fixtures cover extraction, sections, skills, matching and scoring rules. Production Chromium guest runs exercised PDF without a job (95) and DOCX with a job (67), dashboard evidence, missing React, local MiniLM hint and PDF download. These scores describe fixtures only.
+- 10–12. Desktop account lifecycle and corrupt upload recovery passed. Chromium touch emulation at 360 × 800 navigated from home through Account to Saved jobs and back, loaded 30 + 1 ordered jobs and 10 + 1 distinct reviews, checked list widths and removed the test account. Allow several minutes for the API write limit. Physical devices and screen readers remain unverified.
+- 13. Partial assurance only. Ownership, origin, request limits and session tests passed. Loopback HTTP and local filesystem trust remain. Real email delivery, broader scoring calibration, production security review and deployment remain open. Optional MiniLM is unscored. No generative AI validation.
+- 14. README startup verified on the existing installation using PostgreSQL 55434, API 8100 and production UI http://127.0.0.1:3200. UI and OpenAPI returned 200. No reset or UI change. Existing production build reused.
+
+Backend pytest 46 passed with one Starlette adapter warning. ESLint and TypeScript passed. Playwright with TEST_MINILM=1 passed 5, skipped development recovery because delivery was disabled.
