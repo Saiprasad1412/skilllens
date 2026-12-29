@@ -9,7 +9,7 @@ from psycopg import sql
 key = Path(".local/appkey")
 with psycopg.connect(
     host="127.0.0.1",
-    port=55432,
+    port=55434,
     user="skilladmin",
     dbname="postgres",
     password=Path(".local/pgpass").read_text().strip(),

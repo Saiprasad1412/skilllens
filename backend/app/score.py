@@ -14,7 +14,7 @@ pattern = re.compile(
     r"(?<![\w+#])(?:"
     + "|".join(map(re.escape, sorted(aliases, key=len, reverse=True)))
     + r")(?![\w+#])",
-    re.I,
+    re.IGNORECASE,
 )
 
 
@@ -33,11 +33,15 @@ def requirements(jd):
         jd,
     )
     for line in re.split(
-        r"[\n;]|[.]\s+|,(?=[^,;\n]*\b(?:preferred|required|optional)\b)", jd, flags=re.I
+        r"[\n;]|[.]\s+|,(?=[^,;\n]*\b(?:preferred|required|optional)\b)",
+        jd,
+        flags=re.IGNORECASE,
     ):
-        if re.search(r"preferred|nice.to.have|bonus|optional|a plus", line, re.I):
+        if re.search(
+            r"preferred|nice.to.have|bonus|optional|a plus", line, re.IGNORECASE
+        ):
             target = preferred
-        elif re.search(r"required|must.have|mandatory|essential", line, re.I):
+        elif re.search(r"required|must.have|mandatory|essential", line, re.IGNORECASE):
             target = required
         target.update(skills(line))
     return required, preferred - required
@@ -55,7 +59,8 @@ def degree(text):
     )
 
 
-def analyze(text, warnings, jd=""):
+def analyze(text, warnings, jd="", notify=lambda stage: None):
+    notify("parse")
     s = sections(text)
     work = "\n".join(s.get(k, "") for k in ("Experience", "Projects", "Achievements"))
     # Require some non-keyword context before treating a line as work evidence.
@@ -65,24 +70,26 @@ def analyze(text, warnings, jd=""):
         if len(set(re.findall(r"[a-z]{2,}", pattern.sub(" ", line).lower()))) >= 2
     )
     body = "\n".join(v for k, v in s.items() if k != "Header")
+    notify("skills")
     have = skills(body)
     req, pref = requirements(jd)
     need = req | pref
     mode = "job" if jd.strip() else "general"
+    notify("score")
     weights = WEIGHTS[mode]
     rows = []
 
     def check(name, ratio, why, fix, where):
         if name in weights:
             rows.append(
-                dict(
-                    name=name,
-                    weight=weights[name],
-                    percent=round(100 * ratio, 2),
-                    evidence=why,
-                    action=fix if ratio < 1 else "",
-                    location=where,
-                )
+                {
+                    "name": name,
+                    "weight": weights[name],
+                    "percent": round(100 * ratio, 2),
+                    "evidence": why,
+                    "action": fix if ratio < 1 else "",
+                    "location": where,
+                }
             )
 
     check(
@@ -115,12 +122,12 @@ def analyze(text, warnings, jd=""):
     verbs = re.findall(
         r"\b(?:built|created|designed|developed|led|reduced|improved|implemented|managed|analyzed|automated|delivered|launched|increased|trained|deployed|optimized)\b",
         work,
-        re.I,
+        re.IGNORECASE,
     )
     metric = re.search(
         r"\b\d+(?:\.\d+)?(?:%| (?:users|clients|teams|hours|days|customers|records|requests|seconds)\b)",
         work,
-        re.I,
+        re.IGNORECASE,
     )
     detail = len(set(re.findall(r"[a-z]{3,}", pattern.sub(" ", work).lower())))
     check(
@@ -190,16 +197,16 @@ def analyze(text, warnings, jd=""):
         r["priority"] = (
             "Critical" if loss >= 15 else "Important" if loss >= 5 else "Optional"
         )
-    return dict(
-        version="1.2",
-        mode=mode,
-        score=round(sum(r["weight"] * r["percent"] for r in rows) / total),
-        categories=rows,
-        excluded=sorted(set(weights) - {r["name"] for r in rows}),
-        skills=sorted(have),
-        matched=sorted(have & need),
-        required=sorted(req - have),
-        preferred=sorted(pref - have),
-        sections=s,
-        text=text,
-    )
+    return {
+        "version": "1.2",
+        "mode": mode,
+        "score": round(sum(r["weight"] * r["percent"] for r in rows) / total),
+        "categories": rows,
+        "excluded": sorted(set(weights) - {r["name"] for r in rows}),
+        "skills": sorted(have),
+        "matched": sorted(have & need),
+        "required": sorted(req - have),
+        "preferred": sorted(pref - have),
+        "sections": s,
+        "text": text,
+    }

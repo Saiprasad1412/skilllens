@@ -208,6 +208,7 @@ export default function Home() {
     [busy, status] = useState(""),
     [report, show] = useState<Report>(),
     [drag, hover] = useState(false);
+  const [synthetic, markSample] = useState(false);
   const [signed, sign] = useState(false),
     [save, keep] = useState(false);
   useEffect(() => {
@@ -225,6 +226,8 @@ export default function Home() {
     setFile(f);
   }
   async function run(sample = false) {
+    let timer: number | undefined;
+    const controller = new AbortController();
     warn("");
     try {
       status("Preparing document…");
@@ -239,7 +242,21 @@ export default function Home() {
       if (job && !sample && !z.string().min(2).safeParse(description).success)
         throw Error("Add a job description.");
       const bytes = new TextEncoder().encode(description);
-      status("Analyzing locally · extraction, scoring & PDF report");
+      const token = crypto.randomUUID();
+      status("Sending to local analyzer…");
+      timer = window.setInterval(async () => {
+        try {
+          const response = await fetch(api + "/progress/" + token, {
+            credentials: "include",
+            signal: controller.signal,
+            cache: "no-store",
+          });
+          const { stage } = await response.json();
+          if (stage && !controller.signal.aborted) status(stage + "…");
+        } catch {
+          /* The analysis response remains authoritative. */
+        }
+      }, 400);
       const res = await fetch(
         api + "/analyze/" + f.name.split(".").pop()?.toLowerCase(),
         {
@@ -247,6 +264,7 @@ export default function Home() {
           credentials: "include",
           headers: {
             "X-SkillLens": save && !sample ? "save" : "guest",
+            "X-Progress-ID": token,
             "X-Job-Bytes": String(bytes.length),
           },
           body: new Blob([bytes, f]),
@@ -259,6 +277,7 @@ export default function Home() {
             ? data.detail
             : "Check the file and job description.",
         );
+      markSample(sample);
       show(data);
       window.scrollTo(0, 0);
     } catch (e) {
@@ -268,6 +287,8 @@ export default function Home() {
           : (e as Error).message,
       );
     } finally {
+      controller.abort();
+      window.clearInterval(timer);
       status("");
     }
   }
@@ -312,7 +333,14 @@ export default function Home() {
         </nav>
       </header>
       {report ? (
-        <Results r={report} reset={() => show(undefined)} />
+        <>
+          {synthetic && (
+            <p className="text-center">
+              Synthetic sample · General review · Unsaved
+            </p>
+          )}
+          <Results r={report} reset={() => show(undefined)} />
+        </>
       ) : (
         <main>
           <div className="hero">
@@ -342,7 +370,7 @@ export default function Home() {
                 disabled={!!busy}
                 onClick={() => run(true)}
               >
-                View sample analysis <ArrowRight size={17} />
+                Analyze synthetic sample <ArrowRight size={17} />
               </button>
             </div>
             <section className="card upload" id="analyzer">
@@ -429,7 +457,7 @@ export default function Home() {
                 {busy ? (
                   <>
                     <LoaderCircle className="animate-spin" />
-                    {busy}
+                    <span role="status">{busy}</span>
                   </>
                 ) : (
                   <>

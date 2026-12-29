@@ -16,8 +16,18 @@ for (const [ext, width] of [
         .locator("textarea")
         .fill("Required: Python, SQL, React\nPreferred: Docker");
     }
+    const progress = page.waitForResponse(
+      async (r) =>
+        r.url().includes("/api/v1/progress/") &&
+        r.status() === 200 &&
+        Boolean((await r.json()).stage),
+    );
     await page.getByRole("button", { name: "Analyze resume" }).click();
+    const tracked = await progress;
     await expect(page.locator(".ringScore")).toBeVisible({ timeout: 35000 });
+    expect(
+      (await (await page.request.get(tracked.url())).json()).stage,
+    ).toBeNull();
     console.log(ext, await page.locator(".ringScore b").innerText());
     await expect(
       page.getByText("Python", { exact: true }).first(),
@@ -50,6 +60,9 @@ test("corrupt upload and recovery", async ({ page }) => {
   await expect(page.locator("p[role=alert]")).toContainText("File contents", {
     timeout: 25000,
   });
-  await page.getByText("View sample analysis").click();
+  await page.getByText("Analyze synthetic sample").click();
   await expect(page.locator(".ringScore")).toBeVisible({ timeout: 25000 });
+  await expect(
+    page.getByText(/Synthetic sample .* General review .* Unsaved/),
+  ).toBeVisible();
 });

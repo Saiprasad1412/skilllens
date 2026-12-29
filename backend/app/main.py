@@ -13,7 +13,8 @@ from sqlalchemy.exc import SQLAlchemyError
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from .accounts import router, save
+from .accounts import router, save, session
+from .progress import active, labels, process
 
 app = FastAPI(title="SkillLens", docs_url=None, redoc_url=None)
 
@@ -38,7 +39,7 @@ app.add_middleware(
     allow_origins=[origin],
     allow_credentials=True,
     allow_methods=["GET", "POST", "DELETE"],
-    allow_headers=["X-Job-Bytes", "X-SkillLens", "Content-Type"],
+    allow_headers=["X-Progress-ID", "X-Job-Bytes", "X-SkillLens", "Content-Type"],
 )
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "testserver"])
 slots = asyncio.Semaphore(2)
@@ -70,10 +71,16 @@ async def guard(request, call_next):
     return response
 
 
+@app.get("/api/v1/progress/{token}")
+async def progress(token: str, request: Request):
+    return {"stage": active.get((session(request), token))}
+
+
 @app.post("/api/v1/analyze/{kind}")
 async def analyze(
     request: Request,
     kind: Literal["pdf", "docx"],
+    x_progress_id: str | None = Header(None, pattern=r"^[a-f0-9-]{36}$"),
     x_job_bytes: int = Header(0, ge=0, le=24000),
 ):
     """Raw UTF-8 job description followed by document bytes. X-Job-Bytes specifies prefix size."""
@@ -91,18 +98,29 @@ async def analyze(
             raise HTTPException(408, "Upload timed out.")
         if len(data) <= x_job_bytes:
             raise HTTPException(422, "Empty file.")
-        proc = await asyncio.create_subprocess_exec(
-            sys.executable,
-            "-m",
-            "backend.app.worker",
-            kind,
-            str(x_job_bytes),
-            stdin=asyncio.subprocess.PIPE,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.DEVNULL,
-        )
+        key = (session(request), x_progress_id) if x_progress_id else None
+        if key in active:
+            raise HTTPException(409, "Use a fresh progress identifier.")
+        if key:
+            active[key] = labels["start"]
         try:
-            output, _ = await asyncio.wait_for(proc.communicate(bytes(data)), 15)
+            proc = await asyncio.create_subprocess_exec(
+                sys.executable,
+                "-m",
+                "backend.app.worker",
+                kind,
+                str(x_job_bytes),
+                stdin=asyncio.subprocess.PIPE,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE,
+            )
+        except BaseException:
+            active.pop(key, None)
+            raise
+        try:
+            output = await process(proc, bytes(data), key)
+        except (BrokenPipeError, ConnectionResetError):
+            raise HTTPException(422, "Document reader closed unexpectedly.")
         except TimeoutError:
             raise HTTPException(422, "Document took too long to read.")
         finally:

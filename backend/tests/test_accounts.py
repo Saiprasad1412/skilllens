@@ -13,10 +13,23 @@ def test_ownership():
     a, b = TestClient(app), TestClient(app)
     for client in [a, b]:
         client.headers["X-SkillLens"] = "1"
-        data = dict(email=f"{uuid4()}@example.test", password=str(uuid4()))
+        data = {"email": f"{uuid4()}@example.test", "password": str(uuid4())}
         assert client.post("/api/v1/register", json=data).status_code == 200
         assert client.post("/api/v1/login", json=data).status_code == 200
     try:
+        from backend.app.accounts import cookie, digest
+        from backend.app.progress import active, labels
+
+        token = str(uuid4())
+        key = (digest(a.cookies[cookie]), token)
+        active[key] = labels["parse"]
+        try:
+            path = "/api/v1/progress/" + token
+            assert a.get(path).json() == {"stage": labels["parse"]}
+            assert b.get(path).json() == {"stage": None}
+            assert TestClient(app).get(path).json() == {"stage": None}
+        finally:
+            active.pop(key)
         assert (
             a.post(
                 "/api/v1/analyze/pdf",

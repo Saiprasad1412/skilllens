@@ -11,4 +11,4 @@ if (!(Test-Path .local/db/PG_VERSION)) {
     & "$bin\initdb.exe" -D .local/db -U skilladmin --pwfile=.local/pgpass --auth=scram-sha-256 --locale=C --encoding=UTF8
     if($LASTEXITCODE){throw "Database initialization failed"}
 }
-& "$bin\postgres.exe" -D .local/db -h 127.0.0.1 -p 55432 -c log_statement=none -c log_min_error_statement=panic
+& "$bin\postgres.exe" -D .local/db -h 127.0.0.1 -p 55434 -c log_statement=none -c log_min_error_statement=panic

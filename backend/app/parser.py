@@ -1,3 +1,4 @@
+import itertools
 import re
 from io import BytesIO
 from zipfile import ZipFile
@@ -37,7 +38,7 @@ def extract(raw, kind):
                 separated = False
                 for row in rows.values():
                     row.sort()
-                    if any(b[0] - a[2] > 36 for a, b in zip(row, row[1:])):
+                    if any(b[0] - a[2] > 36 for a, b in itertools.pairwise(row)):
                         separated = True
                         break
                 if separated or any(
@@ -102,7 +103,7 @@ def sections(text):
         if not line:
             continue
         for key, names in HEADINGS.items():
-            m = re.fullmatch(rf"(?:{names})\s*(?::\s*(.*))?", line, re.I)
+            m = re.fullmatch(rf"(?:{names})\s*(?::\s*(.*))?", line, re.IGNORECASE)
             if m:
                 group, line = key, m[1] or ""
                 break

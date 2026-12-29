@@ -32,7 +32,7 @@ def details(sections, text):
     if header and len(header[0]) < 70 and not re.search(r"[@\d:/]", header[0]):
         result["Possible name"] = header[0]
     for label, (value, pattern) in patterns.items():
-        found = re.findall(pattern, value, re.I | re.M)
+        found = re.findall(pattern, value, re.IGNORECASE | re.MULTILINE)
         if found:
             result[label] = " · ".join(dict.fromkeys(found[:8]))
     return result

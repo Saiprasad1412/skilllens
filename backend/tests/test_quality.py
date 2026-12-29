@@ -114,3 +114,18 @@ def test_image_only():
     p.insert_image(p.rect, pixmap=pix)
     with pytest.raises(Invalid, match="OCR"):
         extract(doc.tobytes(), "pdf")
+
+
+def test_progress_cleanup():
+    import asyncio
+
+    from backend.app.progress import active, labels, watch
+
+    async def scenario():
+        reader = asyncio.StreamReader()
+        reader.feed_data(b"extract\nprivate noise\n")
+        reader.feed_eof()
+        await watch(reader, "test")
+        assert active.pop("test") == labels["extract"]
+
+    asyncio.run(scenario())

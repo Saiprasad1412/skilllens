@@ -19,7 +19,7 @@ Use PowerShell 7 in D:\SkillLens. Run each block in its own terminal. Keep the w
 Set-Location frontend
 npm.cmd run dev
 ```
-Open http://127.0.0.1:3200 (use this exact host). The API schema is at http://127.0.0.1:8100/openapi.json. PostgreSQL binds to 127.0.0.1:55432. Stop web and API with Ctrl+C. Stop PostgreSQL from the root with `& '.\.local\pg\node_modules\@embedded-postgres\windows-x64\native\bin\pg_ctl.exe' -D .local/db -m fast stop` after sourcing local.ps1.
+Open http://127.0.0.1:3200 (use this exact host). The API schema is at http://127.0.0.1:8100/openapi.json. PostgreSQL binds to 127.0.0.1:55434. Stop web and API with Ctrl+C. Stop PostgreSQL from the root with `& '.\.local\pg\node_modules\@embedded-postgres\windows-x64\native\bin\pg_ctl.exe' -D .local/db -m fast stop` after sourcing local.ps1.
 
 ## Rebuild dependencies only if missing
 Use an existing Python 3.12 interpreter with -B -m venv .venv after creating .local, .tmp and .cache under the project and sourcing local.ps1. Install with `.\.venv\Scripts\python -m pip install -r backend/requirements.lock`. This particular uv-created venv uses `.\.local\bootstrap\bin\uv.exe pip sync backend/requirements.lock` instead. In frontend use npm.cmd ci and .\node_modules\.bin\playwright.cmd install chromium --only-shell. Node 20.18 ran the tests here. Prefer Node 22 for a clean setup. postgres.ps1 downloads local PostgreSQL binaries on first run if missing. Never commit .local or secrets.

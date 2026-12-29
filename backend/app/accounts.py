@@ -15,7 +15,7 @@ engine = (
     create_engine(
         "postgresql+psycopg://skilllens:"
         + key.read_text().strip()
-        + "@127.0.0.1:55432/skilllens",
+        + "@127.0.0.1:55434/skilllens",
         hide_parameters=True,
         connect_args={"connect_timeout": 3},
     )
@@ -49,7 +49,7 @@ def current(c, request):
     user = c.execute(
         text("""select u.id,email from users u join sessions s on u.id=s.owner_id
         where digest=:digest and expires>now()"""),
-        dict(digest=session(request)),
+        {"digest": session(request)},
     ).first()
     if not user:
         raise HTTPException(401, "Sign in first.")
@@ -62,7 +62,7 @@ def register(data: Credentials):
         row = c.execute(
             text("""insert into users(email,password_hash) values(:email,:pw)
             on conflict do nothing returning id"""),
-            dict(email=data.email.lower(), pw=hasher.hash(data.password)),
+            {"email": data.email.lower(), "pw": hasher.hash(data.password)},
         ).first()
         if not row:
             raise HTTPException(409, "Unable to register this address.")
@@ -74,7 +74,7 @@ def login(data: Credentials, response: Response, request: Request):
     with db() as c:
         row = c.execute(
             text("select id,password_hash from users where email=:email"),
-            dict(email=data.email.lower()),
+            {"email": data.email.lower()},
         ).first()
         try:
             if not row or not hasher.verify(row.password_hash, data.password):
@@ -84,11 +84,11 @@ def login(data: Credentials, response: Response, request: Request):
         token = secrets.token_urlsafe(32)
         c.execute(
             text("delete from sessions where expires<=now() or digest=:d"),
-            dict(d=session(request)),
+            {"d": session(request)},
         )
         c.execute(
             text("insert into sessions(digest,owner_id) values(:d,:u)"),
-            dict(d=digest(token), u=row.id),
+            {"d": digest(token), "u": row.id},
         )
     response.set_cookie(
         cookie, token, max_age=28800, httponly=True, samesite="strict", path="/api/v1"
@@ -99,9 +99,7 @@ def login(data: Credentials, response: Response, request: Request):
 @router.delete("/logout")
 def logout(request: Request, response: Response):
     with db() as c:
-        c.execute(
-            text("delete from sessions where digest=:d"), dict(d=session(request))
-        )
+        c.execute(text("delete from sessions where digest=:d"), {"d": session(request)})
     response.delete_cookie(cookie, path="/api/v1")
     return {"deleted": True}
 
@@ -115,7 +113,7 @@ def me(request: Request):
 @router.delete("/me")
 def remove(request: Request, response: Response):
     with db() as c:
-        c.execute(text("delete from users where id=:u"), dict(u=current(c, request).id))
+        c.execute(text("delete from users where id=:u"), {"u": current(c, request).id})
     response.delete_cookie(cookie, path="/api/v1")
     return {"deleted": True}
 
@@ -131,12 +129,12 @@ def save(request, result, job):
         c.execute(
             text("""insert into analyses(owner_id,label,job,findings)
             values(:u,:label,:job,cast(:payload as jsonb))"""),
-            dict(
-                u=owner,
-                label=result["mode"].title() + " review",
-                job=job,
-                payload=json.dumps(payload),
-            ),
+            {
+                "u": owner,
+                "label": result["mode"].title() + " review",
+                "job": job,
+                "payload": json.dumps(payload),
+            },
         )
 
 
@@ -148,7 +146,7 @@ def history(request: Request, before: int = 2**63 - 1):
             for r in c.execute(
                 text("""select id,label,job,findings,created_at from analyses
             where owner_id=:u and id<:before order by id desc limit 30"""),
-                dict(u=current(c, request).id, before=before),
+                {"u": current(c, request).id, "before": before},
             ).mappings()
         ]
 
@@ -158,7 +156,7 @@ def delete(item: int, request: Request):
     with db() as c:
         if not c.execute(
             text("delete from analyses where owner_id=:u and id=:i"),
-            dict(u=current(c, request).id, i=item),
+            {"u": current(c, request).id, "i": item},
         ).rowcount:
             raise HTTPException(404, "Review not found.")
     return {"deleted": True}
