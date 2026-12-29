@@ -18,7 +18,6 @@ import {
   X,
   LoaderCircle,
 } from "lucide-react";
-import Coach from "./coach";
 import { motion } from "framer-motion";
 import { z } from "zod";
 
@@ -89,6 +88,9 @@ function Tags({ label, list }: { label: string; list: string[] }) {
 }
 function Results({ r, reset }: { r: Report; reset: () => void }) {
   const job = r.mode === "job";
+  const weakSkills = r.skillEvidence?.mentionedOnly || [];
+  const recommendationCount =
+    r.categories.filter((c) => c.action).length + Number(weakSkills.length > 0);
   const priorityOrder: Record<string, number> = {
     Critical: 0,
     Important: 1,
@@ -213,17 +215,15 @@ function Results({ r, reset }: { r: Report; reset: () => void }) {
               </p>
             </div>
             <span className="improvements-count">
-              {actions.length}{" "}
-              {actions.length === 1
-                ? "scored recommendation"
-                : "scored recommendations"}
+              {recommendationCount}{" "}
+              {recommendationCount === 1 ? "recommendation" : "recommendations"}
             </span>
           </div>
-          {!actions.length && (
+          {!recommendationCount && (
             <div className="improvement-empty">
               <Check size={22} aria-hidden="true" />
               <div>
-                <h3>No scored deductions flagged</h3>
+                <h3>No improvements flagged</h3>
                 <p>
                   All active checks passed. Review your resume for accuracy
                   before applying.
@@ -255,43 +255,40 @@ function Results({ r, reset }: { r: Report; reset: () => void }) {
                 </div>
               </article>
             ))}
+            {weakSkills.length > 0 && (
+              <article className="improvement-item">
+                <div className="improvement-meta">
+                  <span className="priority-badge Optional">
+                    Additional suggestion
+                  </span>
+                  <span className="improvement-score">Not scored</span>
+                </div>
+                <h3>Strengthen your skill evidence</h3>
+                <small>Experience and Projects</small>
+                <div className="improvement-evidence">
+                  <span>What we found</span>
+                  <p>
+                    These skills were mentioned, but no action example was
+                    detected: {weakSkills.join(", ")}.
+                  </p>
+                </div>
+                <div className="improvement-action">
+                  <span>What to improve</span>
+                  <p>
+                    If you actually used these skills, describe the task, tool
+                    and real result. Example: Built [project] using [skill] to
+                    achieve [verified result].
+                  </p>
+                </div>
+              </article>
+            )}
           </div>
-          {r.skillEvidence && r.skillEvidence.mentionedOnly.length > 0 && (
-            <div className="improvement-evidence mt-4">
-              <h3>Strengthen your skill evidence</h3>
-              <p>
-                Pick relevant skills from{" "}
-                {r.skillEvidence.mentionedOnly.slice(0, 6).join(", ")}. If you
-                actually used them, describe the task, how you used the tool,
-                and the real result in Experience or Projects. Example
-                structure: Built [project] using [skill] to achieve [verified
-                result].
-              </p>
-            </div>
-          )}
           <p className="improvement-note">
             Only add accurate, verifiable skills and achievements. These
             suggestions are not hiring predictions.
           </p>
         </section>
       </div>
-      <Coach r={r} />
-      <details className="card">
-        <summary>Parsed details · verify before use</summary>
-        {Object.entries(r.details || {}).map(([name, value]) => (
-          <p className="break-words" key={name}>
-            <b>{name}</b> · {value}
-          </p>
-        ))}
-        <small>
-          These hints are excluded from scoring. Contact scoring checks presence
-          only.
-        </small>
-      </details>
-      <details className="card">
-        <summary>Extracted resume text</summary>
-        <pre className="whitespace-pre-wrap break-words text-sm">{r.text}</pre>
-      </details>
     </motion.main>
   );
 }

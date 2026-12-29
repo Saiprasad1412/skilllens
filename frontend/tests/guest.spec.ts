@@ -63,7 +63,28 @@ for (const [ext, width] of [
         name: "Mentioned but no action example detected",
       }),
     ).toBeVisible();
-    const cards = page.locator(".improvement-item");
+    const cards = page.locator(".improvements-list .improvement-item");
+    const total = await cards.count();
+    await expect(page.locator(".improvements-count")).toHaveText(
+      total + (total === 1 ? " recommendation" : " recommendations"),
+    );
+    const additional = cards.filter({
+      has: page.getByRole("heading", {
+        name: "Strengthen your skill evidence",
+      }),
+    });
+    if (await additional.count()) {
+      await expect(additional).toContainText("Additional suggestion");
+      await expect(additional).toContainText("Not scored");
+      await expect(additional).toContainText("What to improve");
+    }
+    await expect(
+      page.getByText("Writing & interview practice", { exact: true }),
+    ).toHaveCount(0);
+    await expect(
+      page.getByText("Extracted resume text", { exact: true }),
+    ).toHaveCount(0);
+    await expect(page.getByText(/Parsed details/)).toHaveCount(0);
     if (await cards.count()) {
       await expect(cards.first()).toContainText("What we found");
       await expect(cards.first()).toContainText("What to improve");
@@ -74,6 +95,7 @@ for (const [ext, width] of [
         "Critical priority",
         "Important priority",
         "Optional priority",
+        "Additional suggestion",
       ];
       expect(priorities.map((p) => order.indexOf(p))).toEqual(
         priorities.map((p) => order.indexOf(p)).sort((a, b) => a - b),
@@ -122,4 +144,41 @@ test("corrupt upload and recovery", async ({ page }) => {
   await expect(
     page.getByRole("heading", { name: "Recommended Improvements" }),
   ).toBeVisible();
+});
+
+test("additional evidence recommendation is a counted result card", async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("http://127.0.0.1:3200/");
+  await page
+    .locator("input[type=file]")
+    .setInputFiles("../data/sample-resumes/developer.pdf");
+  await page.getByRole("button", { name: "Analyze resume" }).click();
+  await expect(page.locator(".ringScore")).toBeVisible({ timeout: 35000 });
+  const cards = page.locator(".improvements-list > .improvement-item");
+  const extra = cards.filter({
+    has: page.getByRole("heading", { name: "Strengthen your skill evidence" }),
+  });
+  await expect(extra).toHaveCount(1);
+  await expect(extra).toContainText("Additional suggestion");
+  await expect(extra).toContainText("Not scored");
+  await expect(extra).toContainText("JavaScript");
+  const count = await cards.count();
+  await expect(page.locator(".improvements-count")).toHaveText(
+    count + (count === 1 ? " recommendation" : " recommendations"),
+  );
+  await expect(
+    page.getByText("Extracted resume text", { exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByText("Writing & interview practice", { exact: true }),
+  ).toHaveCount(0);
+  await expect(page.getByText(/Parsed details/)).toHaveCount(0);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
 });
